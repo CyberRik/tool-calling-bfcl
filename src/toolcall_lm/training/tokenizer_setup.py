@@ -1,0 +1,145 @@
+"""Tokenizer and embedding setup for response-only SFT.
+
+Qwen decoder models ship without a pad token. Reusing EOS as pad is common for
+inference, but it breaks down in training when collators mask pad positions in
+labels: any EOS token id equal to pad_token_id can be incorrectly excluded from
+loss. We add a dedicated pad token and resize embeddings before attaching LoRA.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from transformers import AutoTokenizer, PreTrainedModel, PreTrainedTokenizerBase
+
+from ..utils.logging import get_logger
+
+log = get_logger(__name__)
+
+# Must not collide with Qwen special tokens; not present in base vocab.
+DEFAULT_PAD_TOKEN = "<|ft_pad|>"
+
+
+def add_dedicated_pad_token(
+    tokenizer: PreTrainedTokenizerBase,
+    pad_token: str = DEFAULT_PAD_TOKEN,
+) -> PreTrainedTokenizerBase:
+    """Ensure tokenizer has a pad token distinct from EOS."""
+    if tokenizer.pad_token == pad_token and tokenizer.pad_token_id != tokenizer.eos_token_id:
+        log.info(
+            "Tokenizer already uses training pad token %r (id=%s)",
+            tokenizer.pad_token,
+            tokenizer.pad_token_id,
+        )
+        return tokenizer
+
+    if tokenizer.pad_token is not None and tokenizer.pad_token_id == tokenizer.eos_token_id:
+        log.warning(
+            "Tokenizer pad_token %r aliases eos (id=%s); adding a dedicated pad token",
+            tokenizer.pad_token,
+            tokenizer.eos_token_id,
+        )
+    elif tokenizer.pad_token is not None and tokenizer.pad_token != pad_token:
+        log.info(
+            "Replacing tokenizer pad %r (id=%s) with training pad %r",
+            tokenizer.pad_token,
+            tokenizer.pad_token_id,
+            pad_token,
+        )
+
+    if pad_token in tokenizer.get_vocab():
+        tokenizer.pad_token = pad_token
+        log.info("Reusing existing vocab entry %r as pad token", pad_token)
+        return tokenizer
+
+    added = tokenizer.add_special_tokens({"pad_token": pad_token})
+    if added == 0 and tokenizer.pad_token_id == tokenizer.eos_token_id:
+        raise RuntimeError(
+            f"Failed to add pad token {pad_token!r}; pad still aliases eos "
+            f"(id={tokenizer.eos_token_id})"
+        )
+    log.info(
+        "Added pad token %r (id=%s); eos remains %r (id=%s)",
+        tokenizer.pad_token,
+        tokenizer.pad_token_id,
+        tokenizer.eos_token,
+        tokenizer.eos_token_id,
+    )
+    return tokenizer
+
+
+def resolve_training_chat_template(tokenizer: PreTrainedTokenizerBase) -> str:
+    """Return a prefix-preserving Qwen3 training template with generation markers.
+
+    Prefer the model's native template when it already exposes `{% generation %}`.
+    Otherwise load TRL's `qwen3_training.jinja`, which is the documented training
+    variant for Qwen3 tool-calling templates.
+    """
+    template = tokenizer.chat_template or ""
+    if "{% generation %}" in template:
+        log.info("Using native chat template (already has generation markers)")
+        return template
+
+    try:
+        from trl.chat_template_utils import get_training_chat_template
+
+        training = get_training_chat_template(tokenizer)
+        log.info("Installed TRL Qwen3 training chat template for assistant masking")
+        return training
+    except Exception as e:
+        raise RuntimeError(
+            "Chat template lacks {% generation %} markers and TRL training template "
+            f"could not be resolved: {e}"
+        ) from e
+
+
+def install_training_chat_template(tokenizer: PreTrainedTokenizerBase) -> str:
+    """Set tokenizer.chat_template and return the template string."""
+    training = resolve_training_chat_template(tokenizer)
+    tokenizer.chat_template = training
+    return training
+
+
+def resize_model_embeddings(
+    model: PreTrainedModel,
+    tokenizer: PreTrainedTokenizerBase,
+    *,
+    pad_to_multiple_of: int | None = 64,
+) -> int:
+    """Resize token embeddings after adding special tokens."""
+    target = len(tokenizer)
+    if model.get_input_embeddings().weight.shape[0] == target:
+        return 0
+    before = model.get_input_embeddings().weight.shape[0]
+    model.resize_token_embeddings(
+        target,
+        pad_to_multiple_of=pad_to_multiple_of,
+    )
+    after = model.get_input_embeddings().weight.shape[0]
+    log.info("Resized embeddings %d -> %d", before, after)
+    return after - before
+
+
+def load_training_tokenizer(
+    model_name: str,
+    *,
+    trust_remote_code: bool = True,
+    padding_side: str = "right",
+    pad_token: str = DEFAULT_PAD_TOKEN,
+    use_training_template: bool = True,
+) -> PreTrainedTokenizerBase:
+    """Load tokenizer, add pad token, optionally install training chat template."""
+    tokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=trust_remote_code)
+    tokenizer.padding_side = padding_side
+    add_dedicated_pad_token(tokenizer, pad_token=pad_token)
+    if use_training_template:
+        install_training_chat_template(tokenizer)
+    return tokenizer
+
+
+def extra_lora_modules_to_save(tokenizer: PreTrainedTokenizerBase) -> list[str]:
+    """Modules that must be saved when pad / embedding rows were added."""
+    if tokenizer.pad_token_id != tokenizer.eos_token_id:
+        return ["embed_tokens", "lm_head"]
+    return []
