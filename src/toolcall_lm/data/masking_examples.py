@@ -181,6 +181,111 @@ EXAMPLE_ASSISTANT_TEXT: dict = {
     ],
 }
 
+EXAMPLE_ASSISTANT_CLARIFICATION: dict = {
+    "tools": [
+        {
+            "type": "function",
+            "function": {
+                "name": "book_flight",
+                "description": "Book a flight.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "origin": {"type": "string"},
+                        "destination": {"type": "string"},
+                        "date": {"type": "string"},
+                    },
+                    "required": ["origin", "destination", "date"],
+                },
+            },
+        }
+    ],
+    "messages": [
+        {"role": "user", "content": "Book me a flight to Paris."},
+        {
+            "role": "assistant",
+            "content": (
+                "I'd be happy to help book a flight to Paris. "
+                "Could you please tell me your departure city and preferred travel date?"
+            ),
+        },
+    ],
+}
+
+EXAMPLE_UNICODE_TOOL_ARGS: dict = {
+    "tools": [
+        {
+            "type": "function",
+            "function": {
+                "name": "translate_text",
+                "description": "Translate text to a target language.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "text": {"type": "string"},
+                        "target_language": {"type": "string"},
+                    },
+                    "required": ["text", "target_language"],
+                },
+            },
+        }
+    ],
+    "messages": [
+        {"role": "user", "content": "Translate '日本語テスト' to English."},
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {
+                    "id": "call_u1",
+                    "type": "function",
+                    "function": {
+                        "name": "translate_text",
+                        "arguments": '{"text": "日本語テスト", "target_language": "English"}',
+                    },
+                }
+            ],
+        },
+    ],
+}
+
+EXAMPLE_ESCAPED_JSON_ARGS: dict = {
+    "tools": [
+        {
+            "type": "function",
+            "function": {
+                "name": "run_query",
+                "description": "Run a SQL query.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string"},
+                    },
+                    "required": ["query"],
+                },
+            },
+        }
+    ],
+    "messages": [
+        {"role": "user", "content": "Run: SELECT * FROM users WHERE name = \"Alice\""},
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {
+                    "id": "call_e1",
+                    "type": "function",
+                    "function": {
+                        "name": "run_query",
+                        "arguments": '{"query": "SELECT * FROM users WHERE name = \\"Alice\\""}',
+                    },
+                }
+            ],
+        },
+    ],
+}
+
+
 EXAMPLE_ASSISTANT_REFUSAL: dict = {
     "tools": [
         {

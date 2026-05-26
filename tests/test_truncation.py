@@ -61,31 +61,43 @@ def _long_text(n_words: int) -> str:
 
 
 def test_truncation_result_fits(tok):
-    """Result must not exceed max_seq_length."""
+    """Result must not exceed max_seq_length.
+
+    Uses a 4-turn conversation so intermediate turns are droppable.
+    Protected (never dropped): last assistant turn + the user turn before it.
+    Droppable: first user + first assistant.
+    """
     from toolcall_lm.data.masking import truncate_to_max_length
     messages = [
-        {"role": "user", "content": _long_text(500)},
-        {"role": "assistant", "content": "short reply"},
+        {"role": "user", "content": _long_text(300)},   # droppable
+        {"role": "assistant", "content": _long_text(50)},  # droppable
+        {"role": "user", "content": "short question"},   # protected (before last asst)
+        {"role": "assistant", "content": "short reply"}, # protected (last asst)
     ]
+    target = 128
     original_len = _seq_len(messages, tok)
-    if original_len <= 64:
-        pytest.skip("Tokenizer produced unexpectedly short sequence; adjust test")
+    if original_len <= target:
+        pytest.skip("Full conversation already fits; adjust test")
 
-    result = truncate_to_max_length(messages, tok, max_seq_length=64)
+    result = truncate_to_max_length(messages, tok, max_seq_length=target)
     if result is None:
-        pytest.skip("Minimal conversation (2 turns) doesn't fit in 64 tokens")
+        pytest.skip("Minimal 2-turn conversation doesn't fit in target tokens")
 
-    assert _seq_len(result, tok) <= 64
+    assert _seq_len(result, tok) <= target
 
 
 def test_truncation_preserves_last_assistant_turn(tok):
-    """The last assistant message must always survive truncation."""
+    """The last assistant message must always survive truncation.
+
+    Uses a short immediate-context user turn so the minimal protected
+    conversation fits well within 256 tokens.
+    """
     from toolcall_lm.data.masking import truncate_to_max_length
     last_content = "THE TARGET RESPONSE"
     messages = [
         {"role": "user", "content": _long_text(300)},
-        {"role": "assistant", "content": "intermediate reply " + _long_text(50)},
-        {"role": "user", "content": _long_text(300)},
+        {"role": "assistant", "content": "intermediate reply"},
+        {"role": "user", "content": "follow-up"},  # short → minimal fits in 256
         {"role": "assistant", "content": last_content},
     ]
     result = truncate_to_max_length(messages, tok, max_seq_length=256)
@@ -99,12 +111,19 @@ def test_truncation_preserves_last_assistant_turn(tok):
 
 
 def test_truncation_preserves_system_message(tok):
-    """System message must survive if present."""
+    """System message must survive if present.
+
+    Uses intermediate droppable turns so truncation actually fires.
+    Protected: system (idx 0) + user immediately before last asst + last asst.
+    Droppable: long user (idx 1) + intermediate asst (idx 2).
+    """
     from toolcall_lm.data.masking import truncate_to_max_length
     messages = [
         {"role": "system", "content": "System instructions."},
-        {"role": "user", "content": _long_text(400)},
-        {"role": "assistant", "content": "reply"},
+        {"role": "user", "content": _long_text(300)},   # droppable
+        {"role": "assistant", "content": "intermediate"},  # droppable
+        {"role": "user", "content": "short"},            # protected
+        {"role": "assistant", "content": "reply"},       # protected (last asst)
     ]
     result = truncate_to_max_length(messages, tok, max_seq_length=128)
     if result is None:
@@ -163,21 +182,32 @@ def test_truncation_drops_tool_results_before_user_messages(tok):
 
 
 def test_no_trainable_tokens_lost_on_last_turn(tok):
-    """After truncation, the last assistant turn must contribute trainable tokens."""
+    """After truncation, the last assistant turn must contribute trainable tokens.
+
+    Uses a valid turn ordering (user → assistant → tool → user → assistant)
+    where the long tool-result turn is the primary drop target.
+    """
     from toolcall_lm.data.masking import tokenize_conversation, truncate_to_max_length
     messages = [
-        {"role": "user", "content": _long_text(300)},
-        {"role": "tool", "tool_call_id": "c1", "name": "fn", "content": _long_text(200)},
-        {"role": "assistant", "content": "Final answer with some content."},
+        {"role": "user", "content": "search question"},
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [{"id": "c1", "type": "function",
+                            "function": {"name": "get_weather", "arguments": '{"city": "X"}'}}],
+        },
+        {"role": "tool", "tool_call_id": "c1", "name": "get_weather",
+         "content": _long_text(200)},  # droppable tool result
+        {"role": "user", "content": "summarize"},           # protected
+        {"role": "assistant", "content": "Final answer."},  # protected (last asst)
     ]
-    # This is an unusual message ordering (tool without prior assistant call),
-    # but we're testing truncation, not schema correctness.
-    target_len = 128
-    result = truncate_to_max_length(messages, tok, max_seq_length=target_len)
+    target_len = 256
+    result = truncate_to_max_length(messages, tok, max_seq_length=target_len,
+                                    tools=[WEATHER_TOOL])
     if result is None:
         pytest.skip("Minimal conversation doesn't fit")
 
-    packed = tokenize_conversation(result, tok)
+    packed = tokenize_conversation(result, tok, tools=[WEATHER_TOOL])
     n_train = sum(1 for l in packed["labels"] if l != -100)
     assert n_train > 0, "Truncated conversation has no trainable tokens"
 
@@ -186,8 +216,10 @@ def test_eos_preserved_after_truncation(tok):
     """The <|im_end|> at the end of the last assistant turn must be trainable."""
     from toolcall_lm.data.masking import tokenize_conversation, truncate_to_max_length
     messages = [
-        {"role": "user", "content": _long_text(300)},
-        {"role": "assistant", "content": "Short final reply."},
+        {"role": "user", "content": _long_text(300)},  # droppable
+        {"role": "assistant", "content": "intermediate"},  # droppable
+        {"role": "user", "content": "short"},           # protected
+        {"role": "assistant", "content": "Short final reply."},  # protected
     ]
     result = truncate_to_max_length(messages, tok, max_seq_length=128)
     if result is None:
@@ -218,11 +250,17 @@ def test_eos_preserved_after_truncation(tok):
 
 
 def test_truncation_preserves_tool_call_json_integrity(tok):
-    """After truncation, any tool_call in the last assistant turn must be complete."""
+    """After truncation, any tool_call in the last assistant turn must be complete.
+
+    The long user message in the first turn is droppable; the last assistant turn
+    (with the tool_call) is always protected.
+    """
     from toolcall_lm.data.masking import tokenize_conversation, truncate_to_max_length
     args = json.dumps({"city": "Paris", "units": "celsius", "forecast_days": 5})
     messages = [
-        {"role": "user", "content": _long_text(300)},
+        {"role": "user", "content": _long_text(300)},  # droppable
+        {"role": "assistant", "content": "intermediate"},  # droppable
+        {"role": "user", "content": "get weather please"},  # protected
         {
             "role": "assistant",
             "content": None,
@@ -233,10 +271,10 @@ def test_truncation_preserves_tool_call_json_integrity(tok):
         },
     ]
     result = truncate_to_max_length(
-        messages, tok, max_seq_length=512, tools=[WEATHER_TOOL]
+        messages, tok, max_seq_length=256, tools=[WEATHER_TOOL]
     )
     if result is None:
-        pytest.skip("Conversation doesn't fit even at 512 tokens")
+        pytest.skip("Minimal conversation doesn't fit at 256 tokens")
 
     packed = tokenize_conversation(result, tok, tools=[WEATHER_TOOL])
     # Decode the trainable span and check for JSON integrity

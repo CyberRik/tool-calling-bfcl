@@ -96,6 +96,33 @@ def analyze_results(
 # ---------------------------------------------------------------------------
 
 
+def classify_output(
+    text: str,
+    tools: list[dict] | None = None,
+    expected: str | None = None,
+) -> list[str]:
+    """Classify a single model output string into failure categories.
+
+    Designed for use during pipeline validation (e.g. tiny sanity finetune
+    inspection) without needing full BFCL file infrastructure.
+
+    Args:
+        text:     The raw model output string.
+        tools:    Available tool specs (OpenAI format) — used to check for
+                  hallucinated tool names or schema violations.
+        expected: Optional expected tool name string for wrong_tool detection.
+
+    Returns:
+        List of failure category strings. Empty = output appears valid.
+    """
+    row: dict = {"result": text}
+    if tools:
+        row["function"] = tools
+    if expected:
+        row["ground_truth"] = expected
+    return _classify_row(row)
+
+
 def _classify_row(row: dict) -> list[str]:
     """Return zero or more failure categories for one BFCL row.
 

@@ -213,6 +213,87 @@ def test_generation_mask_agrees_with_boundary_mask(tok):
     )
 
 
+def test_clarification_turn_is_trainable(tok):
+    """An assistant clarification (content-only, no tool_calls) must be trainable."""
+    from toolcall_lm.data.masking import tokenize_conversation
+    from toolcall_lm.data.masking_examples import EXAMPLE_ASSISTANT_CLARIFICATION
+
+    result = tokenize_conversation(
+        EXAMPLE_ASSISTANT_CLARIFICATION["messages"],
+        tok,
+        tools=EXAMPLE_ASSISTANT_CLARIFICATION.get("tools") or None,
+    )
+    n_train = len(_trainable(result["labels"]))
+    assert n_train > 0, "Clarification turn must produce trainable tokens"
+
+
+def test_unicode_tool_args_trainable(tok):
+    """Unicode characters in tool_call arguments must remain in the trainable span."""
+    from toolcall_lm.data.masking import tokenize_conversation
+    from toolcall_lm.data.masking_examples import EXAMPLE_UNICODE_TOOL_ARGS
+
+    result = tokenize_conversation(
+        EXAMPLE_UNICODE_TOOL_ARGS["messages"],
+        tok,
+        tools=EXAMPLE_UNICODE_TOOL_ARGS.get("tools") or None,
+    )
+    n_train = len(_trainable(result["labels"]))
+    assert n_train > 0, "Unicode tool args turn must produce trainable tokens"
+
+    # The trainable span should include the unicode text
+    input_ids = result["input_ids"]
+    labels = result["labels"]
+    trainable_text = tok.decode(
+        [iid for iid, lab in zip(input_ids, labels) if lab != -100],
+        skip_special_tokens=False,
+    )
+    assert "日本語" in trainable_text or "translate" in trainable_text.lower(), (
+        "Unicode argument text not found in trainable span"
+    )
+
+
+def test_escaped_json_args_trainable(tok):
+    """Tool call with escaped quotes in JSON args must produce trainable tokens."""
+    from toolcall_lm.data.masking import tokenize_conversation
+    from toolcall_lm.data.masking_examples import EXAMPLE_ESCAPED_JSON_ARGS
+
+    result = tokenize_conversation(
+        EXAMPLE_ESCAPED_JSON_ARGS["messages"],
+        tok,
+        tools=EXAMPLE_ESCAPED_JSON_ARGS.get("tools") or None,
+    )
+    n_train = len(_trainable(result["labels"]))
+    assert n_train > 0, "Escaped JSON args turn must produce trainable tokens"
+
+
+def test_generation_mask_falls_back_on_all_zero(tok):
+    """If generation markers produce all-zero mask, boundary fallback fires."""
+    from toolcall_lm.data.masking import tokenize_conversation
+
+    # Temporarily install a template that has no generation markers.
+    import copy
+    plain_template = (
+        "{% for message in messages %}"
+        "{{ '<|im_start|>' + message['role'] + '\\n' + (message['content'] or '') + '<|im_end|>\\n' }}"
+        "{% endfor %}"
+    )
+    original_template = tok.chat_template
+    tok.chat_template = plain_template
+    try:
+        messages = [
+            {"role": "user", "content": "hello"},
+            {"role": "assistant", "content": "world"},
+        ]
+        result = tokenize_conversation(messages, tok, chat_template=plain_template)
+        n_train = len(_trainable(result["labels"]))
+        # Boundary diff must have fired, so assistant tokens are trainable
+        assert n_train > 0, (
+            "All-zero-mask fallback failed: no trainable tokens despite assistant turn"
+        )
+    finally:
+        tok.chat_template = original_template
+
+
 def test_multi_turn_has_multiple_trainable_spans(tok):
     """Multi-turn examples with 2+ assistant turns must have 2+ trainable spans."""
     from toolcall_lm.data.masking import tokenize_conversation

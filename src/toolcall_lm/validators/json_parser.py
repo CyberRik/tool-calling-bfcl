@@ -133,7 +133,12 @@ def _trim_to_json(text: str) -> str | None:
         (i for i in [text.find("{"), text.find("[")] if i >= 0),
         default=-1,
     )
-    last = max(text.rfind("}"), text.rfind("]"))
-    if first == -1 or last <= first:
+    if first == -1:
         return None
+    last = max(text.rfind("}"), text.rfind("]"))
+    if last <= first:
+        # Opener found but no closer — return the fragment so _parse_blob
+        # can attempt the parse and produce an error candidate rather than
+        # silently dropping the input.
+        return text[first:]
     return text[first : last + 1]

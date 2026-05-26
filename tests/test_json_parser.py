@@ -56,3 +56,68 @@ def test_array_of_calls():
     candidates = parse_tool_calls(text)
     assert len(candidates) == 2
     assert [c.parsed["name"] for c in candidates] == ["a", "b"]
+
+
+def test_multiple_tool_call_tags():
+    """Two consecutive <tool_call> blocks — parallel calls."""
+    text = (
+        '<tool_call>{"name": "get_weather", "arguments": {"city": "Paris"}}</tool_call>\n'
+        '<tool_call>{"name": "get_weather", "arguments": {"city": "London"}}</tool_call>'
+    )
+    candidates = parse_tool_calls(text)
+    assert len(candidates) == 2
+    names = [c.parsed["name"] for c in candidates]
+    assert names == ["get_weather", "get_weather"]
+    cities = [c.parsed["arguments"]["city"] for c in candidates]
+    assert set(cities) == {"Paris", "London"}
+
+
+def test_unicode_in_arguments():
+    """Unicode characters in argument values must round-trip correctly."""
+    text = '<tool_call>{"name": "translate", "arguments": {"text": "日本語テスト", "target": "en"}}</tool_call>'
+    candidates = parse_tool_calls(text)
+    assert len(candidates) == 1
+    assert candidates[0].parsed["arguments"]["text"] == "日本語テスト"
+
+
+def test_escaped_quotes_in_arguments():
+    """Arguments containing escaped double-quotes must parse correctly."""
+    text = r'<tool_call>{"name": "search", "arguments": {"query": "say \"hello\" to me"}}</tool_call>'
+    candidates = parse_tool_calls(text)
+    assert len(candidates) == 1
+    assert candidates[0].parsed["arguments"]["query"] == 'say "hello" to me'
+
+
+def test_partial_json_returns_error_candidate():
+    """Truncated JSON (opener but no closer) must produce an error candidate."""
+    candidates = parse_tool_calls('{"name": "get_weather", "arguments": {"city":')
+    assert len(candidates) >= 1
+    assert candidates[0].parsed is None
+    assert candidates[0].error is not None
+
+
+def test_partial_tool_call_tag_returns_error_candidate():
+    """Truncated <tool_call> content must produce an error candidate."""
+    candidates = parse_tool_calls('<tool_call>{"name": "fn", "arguments": {')
+    assert len(candidates) >= 1
+    assert candidates[0].parsed is None
+
+
+def test_multiline_string_in_arguments():
+    """Arguments with embedded newlines (JSON-escaped) must parse correctly."""
+    import json
+    payload = json.dumps({"query": "line one\nline two\nline three"})
+    text = f"<tool_call>{{\"name\": \"search\", \"arguments\": {payload}}}</tool_call>"
+    candidates = parse_tool_calls(text)
+    assert len(candidates) == 1
+    assert "\n" in candidates[0].parsed["arguments"]["query"]
+
+
+def test_nested_json_arguments():
+    """Deeply nested argument structures must parse without error."""
+    import json
+    args = json.dumps({"filters": {"range": {"start": "2024-01-01", "end": "2024-12-31"}, "active": True}})
+    text = f'<tool_call>{{"name": "search", "arguments": {args}}}</tool_call>'
+    candidates = parse_tool_calls(text)
+    assert len(candidates) == 1
+    assert candidates[0].parsed["arguments"]["filters"]["range"]["start"] == "2024-01-01"

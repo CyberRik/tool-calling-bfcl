@@ -356,6 +356,17 @@ def _tokenize_with_generation_mask(
             f"({len(asst_mask)})"
         )
 
+    # Guard against silently-incorrect all-zero masks. If the mask has no
+    # trainable tokens despite having assistant turns, the {% generation %}
+    # markers didn't fire — raise so the boundary-diff fallback is used.
+    has_assistant = any(m.get("role") == "assistant" for m in messages)
+    if has_assistant and sum(asst_mask) == 0:
+        raise ValueError(
+            "Generation-marker mask is all zeros despite assistant turns in "
+            "the conversation; the chat template may lack "
+            "{% generation %} / {% endgeneration %} markers."
+        )
+
     return {
         "input_ids": input_ids,
         "attention_mask": list(
