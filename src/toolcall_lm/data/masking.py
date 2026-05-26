@@ -39,6 +39,7 @@ compute_token_stats(messages, tokenizer, ...) -> dict
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from ..utils.logging import get_logger
@@ -321,6 +322,7 @@ def _tokenize_with_generation_mask(
         "tokenize": True,
         "add_generation_prompt": False,
         "return_assistant_tokens_mask": True,
+        "return_dict": True,
     }
     if tools:
         kwargs["tools"] = tools
@@ -329,11 +331,12 @@ def _tokenize_with_generation_mask(
 
     result = tokenizer.apply_chat_template(messages, **kwargs)
 
-    if not isinstance(result, dict):
+    if not isinstance(result, Mapping):
         raise TypeError(
             f"apply_chat_template with return_assistant_tokens_mask=True returned "
-            f"{type(result).__name__} instead of dict; upgrade to transformers >= 4.46 "
-            f"or ensure the chat template has {{% generation %}} markers."
+            f"{type(result).__name__} instead of a dict-like Mapping; upgrade to "
+            f"transformers >= 4.46 or ensure the chat template has "
+            f"{{% generation %}} markers."
         )
 
     if "assistant_masks" not in result:

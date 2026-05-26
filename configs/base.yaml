@@ -70,3 +70,17 @@ data:
   drop_overlong: true
   # Shuffle seed for the train/val split.
   split_seed: 1234
+
+# ----- xLAM dataset (isolated staging area - does not affect training) -----
+# This block is read ONLY by scripts/download_xlam.py and scripts/inspect_xlam.py.
+# No training code reads it. Setting enabled: true here has NO effect on the
+# training pipeline - inclusion in training requires manually copying the file
+# to paths.train_raw. See docs/XLAM_INTEGRATION.md for the full workflow.
+xlam:
+  # HuggingFace dataset identifier.
+  hf_dataset: "Salesforce/xlam-function-calling-60k"
+  # Where download_xlam.py writes the raw JSONL cache.
+  # Deliberately separate from paths.train_raw to prevent accidental mixing.
+  raw_cache: ./data/xlam/raw/xlam-function-calling-60k.jsonl
+  # Documentation-only flag. See note above - this flag is NOT wired to anything.
+  enabled: false

@@ -1,20 +1,24 @@
 # Shortcut commands. These are exactly what the README documents; the Makefile
 # just saves typing. Run `make help` to see them.
 
-.PHONY: help verify download preprocess inspect train train-dry infer serve eval test
+.PHONY: help verify download preprocess inspect train train-dry infer serve eval test download-xlam inspect-xlam
 
 help:
 	@echo "Common targets:"
-	@echo "  make verify       check GPU, torch, transformers, bitsandbytes"
-	@echo "  make download     fetch BFCL data into \$$DATA_DIR/bfcl"
-	@echo "  make preprocess   raw training JSONL -> processed JSONL"
-	@echo "  make inspect      print a few processed examples + schema check"
-	@echo "  make train-dry    10-step smoke test on tiny slice"
-	@echo "  make train        full LoRA SFT (configs/train_lora_bf16.yaml)"
-	@echo "  make infer        non-interactive inference test prompts"
-	@echo "  make serve        launch FastAPI server on \$$API_PORT"
-	@echo "  make eval         run BFCL on the latest adapter"
-	@echo "  make test         pytest suite"
+	@echo "  make verify          check GPU, torch, transformers, bitsandbytes"
+	@echo "  make download        fetch BFCL data into \$$DATA_DIR/bfcl"
+	@echo "  make preprocess      raw training JSONL -> processed JSONL"
+	@echo "  make inspect         print a few processed examples + schema check"
+	@echo "  make train-dry       10-step smoke test on tiny slice"
+	@echo "  make train           full LoRA SFT (configs/train_lora_bf16.yaml)"
+	@echo "  make infer           non-interactive inference test prompts"
+	@echo "  make serve           launch FastAPI server on \$$API_PORT"
+	@echo "  make eval            run BFCL on the latest adapter"
+	@echo "  make test            pytest suite"
+	@echo ""
+	@echo "xLAM dataset (isolated staging - does not affect training):"
+	@echo "  make download-xlam   download Salesforce/xlam-function-calling-60k to data/xlam/raw/"
+	@echo "  make inspect-xlam    print raw xLAM schema + statistics (no tokenizer needed)"
 
 verify:
 	python scripts/verify_env.py
@@ -45,3 +49,13 @@ eval:
 
 test:
 	pytest -v
+
+# ----- xLAM dataset (isolated staging) -----
+# These targets do NOT modify data/train/raw/ and do NOT affect training.
+# See docs/XLAM_INTEGRATION.md for the manual promotion workflow.
+
+download-xlam:
+	python scripts/download_xlam.py --config configs/base.yaml
+
+inspect-xlam:
+	python scripts/inspect_xlam.py --config configs/base.yaml

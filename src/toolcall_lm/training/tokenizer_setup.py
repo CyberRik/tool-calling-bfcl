@@ -73,19 +73,40 @@ def resolve_training_chat_template(tokenizer: PreTrainedTokenizerBase) -> str:
     """Return a prefix-preserving Qwen3 training template with generation markers.
 
     Prefer the model's native template when it already exposes `{% generation %}`.
-    Otherwise load TRL's `qwen3_training.jinja`, which is the documented training
-    variant for Qwen3 tool-calling templates.
+    Otherwise load TRL's `qwen3_training.jinja` directly from the TRL package
+    directory using explicit UTF-8 encoding.
+
+    NOTE: We do NOT import `trl.chat_template_utils` because on Windows it reads
+    every bundled Jinja file at module-import time without specifying `encoding=`,
+    which crashes when any template contains non-cp1252 characters (e.g. the →
+    arrow in deepseekv3_chat_template.jinja). Loading the file directly avoids
+    this Windows-specific encoding bug entirely.
     """
     template = tokenizer.chat_template or ""
     if "{% generation %}" in template:
         log.info("Using native chat template (already has generation markers)")
         return template
 
+    # Locate TRL's chat_templates directory without importing the broken module.
     try:
-        from trl.chat_template_utils import get_training_chat_template
+        import trl as _trl
+        from pathlib import Path as _Path
 
-        training = get_training_chat_template(tokenizer)
-        log.info("Installed TRL Qwen3 training chat template for assistant masking")
+        trl_dir = _Path(_trl.__file__).parent
+        template_path = trl_dir / "chat_templates" / "qwen3_training.jinja"
+        if not template_path.exists():
+            raise FileNotFoundError(
+                f"qwen3_training.jinja not found in TRL package: {template_path}"
+            )
+        training = template_path.read_text(encoding="utf-8")
+        if "{% generation %}" not in training:
+            raise RuntimeError(
+                f"qwen3_training.jinja loaded from {template_path} does not contain "
+                "{% generation %} markers — TRL version may be incompatible"
+            )
+        log.info(
+            "Installed TRL Qwen3 training chat template from %s", template_path
+        )
         return training
     except Exception as e:
         raise RuntimeError(

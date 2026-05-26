@@ -16,7 +16,7 @@ from typing import Any, Iterable, Iterator
 
 def read_jsonl(path: str | Path) -> Iterator[dict]:
     """Yield each JSON object from a .jsonl file. Skips blank lines."""
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         for i, line in enumerate(f, start=1):
             line = line.strip()
             if not line:
@@ -39,7 +39,7 @@ def write_jsonl(path: str | Path, rows: Iterable[dict]) -> int:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     n = 0
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         for row in rows:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
             n += 1
@@ -56,7 +56,11 @@ def write_json_atomic(path: str | Path, obj: Any, indent: int = 2) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = tempfile.NamedTemporaryFile(
-        "w", dir=path.parent, delete=False, suffix=".tmp"
+        "w",
+        encoding="utf-8",
+        dir=path.parent,
+        delete=False,
+        suffix=".tmp",
     )
     try:
         json.dump(obj, tmp, indent=indent, ensure_ascii=False)
@@ -72,5 +76,5 @@ def write_json_atomic(path: str | Path, obj: Any, indent: int = 2) -> None:
 
 def read_json(path: str | Path) -> Any:
     """Read a single JSON document."""
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
