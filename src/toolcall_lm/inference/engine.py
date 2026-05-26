@@ -37,6 +37,10 @@ class ChatResult:
     validations: list[ValidationResult]        # per-call validation outcome
     prompt_tokens: int
     completion_tokens: int
+    # EOS bailout instrumentation
+    eos_hit: bool = False                      # generation stopped at EOS token
+    truncated_at_max_tokens: bool = False      # hit max_new_tokens limit
+    has_unterminated_tool_call: bool = False   # <tool_call> opened but not closed
 
 
 class InferenceEngine:
@@ -88,12 +92,40 @@ class InferenceEngine:
         candidates = parse_tool_calls(text)
         validations = [validate_call(c, tools or []) for c in candidates]
 
+        # EOS bailout detection
+        n_completion = int(completion_ids.shape[0])
+        max_new = gen_kwargs["max_new_tokens"]
+        eos_id = self.tokenizer.eos_token_id
+        eos_hit = (
+            n_completion > 0
+            and eos_id is not None
+            and completion_ids[-1].item() == eos_id
+        )
+        truncated = n_completion >= max_new
+        unterminated = "<tool_call>" in text and "</tool_call>" not in text
+
+        if unterminated:
+            log.warning(
+                "Unterminated <tool_call> in response (%d completion tokens); "
+                "likely hit max_new_tokens=%d mid-JSON",
+                n_completion, max_new,
+            )
+        elif truncated and not eos_hit:
+            log.warning(
+                "Response truncated at max_new_tokens=%d without EOS; "
+                "output may be incomplete",
+                max_new,
+            )
+
         return ChatResult(
             text=text,
             tool_calls=candidates,
             validations=validations,
             prompt_tokens=int(inputs.input_ids.shape[1]),
-            completion_tokens=int(completion_ids.shape[0]),
+            completion_tokens=n_completion,
+            eos_hit=eos_hit,
+            truncated_at_max_tokens=truncated,
+            has_unterminated_tool_call=unterminated,
         )
 
     # ----------------------------------------------------------- streaming

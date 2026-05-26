@@ -8,11 +8,13 @@
 extends: base.yaml
 
 eval:
-  # Model name as BFCL sees it. For local HuggingFace models this is the HF
-  # identifier; for an OpenAI-compatible server we use a synthetic name and
-  # set api_base below.
-  bfcl_model_name: "Qwen/Qwen3-8B-FC"
-  local_model_path: "/home/team-a/Desktop/toolcallLM/qwen3"
+  # Model name as BFCL sees it. Must match the base model, not a -FC variant.
+  # Qwen/Qwen3-8B uses <tool_call> tag format; Qwen3-8B-FC would select the
+  # Hermes/OpenAI-style handler and cause a systematic format mismatch.
+  bfcl_model_name: "Qwen/Qwen3-8B"
+  # Path to the fine-tuned adapter (or merged model). Set via TOOLCALL_LM_ADAPTER
+  # env var or point directly at the checkpoint directory.
+  local_model_path: null
   
 
   # Backend: "local" runs the model in-process via vllm; "openai"

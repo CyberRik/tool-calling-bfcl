@@ -6,9 +6,11 @@ Pipeline:
      When response_only=True (default): labels contain -100 for all non-assistant
      tokens (system, user, tool results). Only assistant spans contribute to loss.
      When response_only=False: labels == input_ids (full-sequence loss).
-  3. Drop overlong examples (we do NOT silently truncate tool calls, because that
-     produces garbage labels).
-  4. Train/val split.
+  3. Overlong examples are first attempted via turn-aware truncation
+     (truncate_to_max_length). Only dropped if truncation cannot preserve the
+     last assistant turn. Never naive token-slice.
+  4. Log token distribution statistics for retrieval-pressure analysis.
+  5. Train/val split.
 
 The output Datasets have three columns: input_ids, attention_mask, labels.
 They are passed to SFTTrainer with dataset_kwargs.skip_prepare_dataset=True so
@@ -21,64 +23,23 @@ never contribute to the loss.
 
 from __future__ import annotations
 
+import statistics
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
 from datasets import Dataset
-from transformers import PreTrainedTokenizerBase
 
 from ..utils.io import read_jsonl
 from ..utils.logging import get_logger
-from .masking import tokenize_conversation
+from .masking import tokenize_conversation, truncate_to_max_length
 from .splitter import split_train_val
 
 log = get_logger(__name__)
 
 
-def _tokenize_row(
-    row: dict[str, Any],
-    tokenizer: PreTrainedTokenizerBase,
-    chat_template: str | None,
-) -> dict[str, list[int]] | None:
-    """Return tokenized example dict, or None if overlong / invalid."""
-    messages = row["messages"]
-    tools = row.get("tools") or None
-    try:
-        packed = tokenize_conversation(
-            messages,
-            tokenizer,
-            tools=tools,
-            chat_template=chat_template,
-            verify_boundary=False,
-        )
-    except Exception as e:
-        log.warning("Skipping example: tokenization/masking failed: %s", e)
-        return None
-
-    leaks = audit_non_assistant_leakage(
-        messages,
-        tokenizer,
-        packed["labels"],
-        tools=tools,
-        chat_template=chat_template,
-    )
-    if leaks:
-        log.warning(
-            "Skipping example: %d trainable tokens in non-assistant prefix (first=%s)",
-            len(leaks),
-            leaks[:5],
-        )
-        return None
-
-    return {
-        "input_ids": packed["input_ids"],
-        "labels": packed["labels"],
-    }
-
-
 def build_datasets(
     processed_path: Path,
-    tokenizer: PreTrainedTokenizerBase,
+    tokenizer,
     max_seq_length: int,
     val_fraction: float,
     split_seed: int,
@@ -94,28 +55,33 @@ def build_datasets(
         processed_path: path to a processed JSONL file (output of preprocess.py).
         tokenizer: HF tokenizer, should already have the training template
             installed when response_only=True.
-        max_seq_length: examples longer than this are dropped (drop_overlong=True)
-            or truncated (drop_overlong=False).
+        max_seq_length: examples longer than this are first attempted with
+            turn-aware truncation (whole turns dropped oldest-first). Only
+            dropped if the minimal viable conversation still doesn't fit.
         val_fraction: fraction of examples to hold out for validation.
         split_seed: seed for the train/val shuffle.
-        drop_overlong: when True, skip examples exceeding max_seq_length instead
-            of truncating them (default True — truncating tool calls corrupts labels).
+        drop_overlong: retained for API compatibility. Truncation is always
+            attempted first; the flag now only controls whether a log.warning
+            or log.info is emitted when examples are dropped after failed
+            truncation.
         max_train_examples: cap train set size after split (for dry runs).
         max_val_examples: cap val set size after split.
         chat_template: Jinja2 template string used for tokenization. When None,
             the tokenizer's current chat_template is used. Pass the training
             template string (tokenizer.chat_template after load_training_tokenizer)
             to ensure generation markers are active.
-        response_only: when True (default), labels have -100 on non-assistant tokens.
-            When False, labels == input_ids (full-sequence loss).
+        response_only: when True (default), labels have -100 on non-assistant
+            tokens. When False, labels == input_ids (full-sequence loss).
     """
     log.info("Loading processed JSONL from %s", processed_path)
     rows = list(read_jsonl(processed_path))
     log.info("Loaded %d processed examples", len(rows))
 
-    records: list[dict[str, list[int]]] = []
+    records: list[dict] = []
     skipped_overlong = 0
     skipped_errors = 0
+    n_truncated = 0
+    asst_fractions: list[float] = []
 
     for row in rows:
         messages = row["messages"]
@@ -134,7 +100,6 @@ def build_datasets(
                 skipped_errors += 1
                 continue
         else:
-            # Full-sequence loss: render text, tokenize, labels = input_ids copy.
             text = tokenizer.apply_chat_template(
                 messages,
                 tools=tools,
@@ -142,38 +107,133 @@ def build_datasets(
                 add_generation_prompt=False,
             )
             encoded = tokenizer(text, add_special_tokens=False)
-            input_ids: list[int] = list(encoded["input_ids"])
+            iids: list[int] = list(encoded["input_ids"])
             packed = {
-                "input_ids": input_ids,
-                "attention_mask": list(encoded.get("attention_mask") or ([1] * len(input_ids))),
-                "labels": list(input_ids),
+                "input_ids": iids,
+                "attention_mask": list(
+                    encoded.get("attention_mask") or ([1] * len(iids))
+                ),
+                "labels": list(iids),
+                "assistant_mask": [1] * len(iids),
             }
 
         seq_len = len(packed["input_ids"])
+
+        # Turn-aware truncation — never naive token-slice.
         if seq_len > max_seq_length:
-            if drop_overlong:
+            trimmed = truncate_to_max_length(
+                messages,
+                tokenizer,
+                max_seq_length,
+                tools=tools,
+                chat_template=chat_template if response_only else None,
+            )
+            if trimmed is None:
+                log.warning(
+                    "Dropping example: cannot shorten to %d tokens "
+                    "(original %d tokens, %d turns)",
+                    max_seq_length,
+                    seq_len,
+                    len(messages),
+                )
                 skipped_overlong += 1
                 continue
-            # Truncate (rare — callers should use drop_overlong=True)
-            packed = {k: v[:max_seq_length] for k, v in packed.items()}
 
-        # Keep only the three columns SFTTrainer uses; assistant_mask is for
-        # investigation/testing only and would be removed by the trainer anyway.
+            n_dropped = len(messages) - len(trimmed)
+            if n_dropped > 0:
+                n_truncated += 1
+
+            if response_only:
+                try:
+                    packed = tokenize_conversation(
+                        trimmed,
+                        tokenizer,
+                        tools=tools,
+                        chat_template=chat_template,
+                    )
+                except Exception as e:
+                    log.warning(
+                        "Skipping: re-tokenization after truncation failed: %s", e
+                    )
+                    skipped_errors += 1
+                    continue
+            else:
+                text = tokenizer.apply_chat_template(
+                    trimmed,
+                    tools=tools,
+                    tokenize=False,
+                    add_generation_prompt=False,
+                )
+                encoded = tokenizer(text, add_special_tokens=False)
+                iids = list(encoded["input_ids"])
+                packed = {
+                    "input_ids": iids,
+                    "attention_mask": list(
+                        encoded.get("attention_mask") or ([1] * len(iids))
+                    ),
+                    "labels": list(iids),
+                    "assistant_mask": [1] * len(iids),
+                }
+
+            if len(packed["input_ids"]) > max_seq_length:
+                log.error(
+                    "Turn-aware truncation produced oversized sequence "
+                    "(%d > %d); dropping",
+                    len(packed["input_ids"]),
+                    max_seq_length,
+                )
+                skipped_overlong += 1
+                continue
+
+        # Track assistant fraction for retrieval-pressure analysis.
+        if "assistant_mask" in packed:
+            total = len(packed["assistant_mask"])
+            n_asst = sum(packed["assistant_mask"])
+            if total > 0:
+                asst_fractions.append(n_asst / total)
+
         records.append({
             "input_ids": packed["input_ids"],
             "attention_mask": packed["attention_mask"],
             "labels": packed["labels"],
         })
 
+    # Logging summary
+    if n_truncated:
+        log.info(
+            "Turn-aware truncation applied to %d/%d examples",
+            n_truncated,
+            len(rows),
+        )
     if skipped_overlong:
         log.warning(
-            "Dropped %d/%d examples exceeding max_seq_length=%d",
+            "Dropped %d/%d examples that could not fit in %d tokens",
             skipped_overlong,
             len(rows),
             max_seq_length,
         )
     if skipped_errors:
         log.warning("Dropped %d examples due to tokenization errors", skipped_errors)
+
+    # Retrieval-pressure summary
+    if asst_fractions:
+        med = statistics.median(asst_fractions)
+        low_density = [f for f in asst_fractions if f < 0.05]
+        log.info(
+            "Token distribution: median_asst_fraction=%.3f  min=%.3f  max=%.3f  "
+            "low_density_examples(<5%%)=%d/%d",
+            med,
+            min(asst_fractions),
+            max(asst_fractions),
+            len(low_density),
+            len(asst_fractions),
+        )
+        if len(asst_fractions) > 0 and len(low_density) / len(asst_fractions) > 0.20:
+            log.warning(
+                "More than 20%% of examples have assistant_fraction < 5%%. "
+                "Retrieval context may dominate GPU memory without contributing "
+                "to the training objective. Consider filtering or curriculum."
+            )
 
     train_records, val_records = split_train_val(records, val_fraction, split_seed)
     log.info("Split: %d train / %d val", len(train_records), len(val_records))
@@ -188,7 +248,7 @@ def build_datasets(
     return _to_dataset(train_records), _to_dataset(val_records)
 
 
-def _to_dataset(records: list[dict[str, list[int]]]) -> Dataset:
+def _to_dataset(records: list[dict]) -> Dataset:
     if not records:
         return Dataset.from_dict({"input_ids": [], "attention_mask": [], "labels": []})
     return Dataset.from_dict({
