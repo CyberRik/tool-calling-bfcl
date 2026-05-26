@@ -196,7 +196,7 @@ or a synthetic dataset you generated yourself.
 ## STEP 5 — Preprocess training data
 
 ```bash
-python scripts/preprocess_data.py --config configs/base.yaml
+  python scripts/preprocess_data.py --config configs/base.yaml
 ```
 
 **Expected output:** a summary like:

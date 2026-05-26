@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#outdated - script does not work for v4 downloading
 # =============================================================================
 # download_bfcl.sh — fetch the BFCL benchmark data into $DATA_DIR/bfcl
 # =============================================================================
