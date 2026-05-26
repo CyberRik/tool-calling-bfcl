@@ -1,0 +1,27 @@
+# sanity_gpu.yaml - GPU gradient-flow validation (NOT a real training run)
+# 100 steps on 200 examples: verify gradient flow, LoRA injection, loss decrease.
+
+extends: train_dry_run.yaml
+
+run_name: sanity_gpu
+output_subdir: sanity_gpu
+
+data:
+  val_fraction: 0.05
+  drop_overlong: true
+  split_seed: 1234
+  max_train_examples: 200
+  max_val_examples: 20
+
+train:
+  max_steps: 100
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 1
+  learning_rate: 2.0e-4
+  logging_steps: 10
+  eval_strategy: "no"
+  save_strategy: "no"
+  warmup_ratio: 0.0
+  bf16: true
+  gradient_checkpointing: false
+  report_to: ["none"]
