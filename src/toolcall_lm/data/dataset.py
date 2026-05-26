@@ -1,6 +1,6 @@
-"""Build a HuggingFace Dataset from processed JSONL.
+"""Build pretokenized HuggingFace datasets with explicit assistant-only labels.
 
-Responsibilities:
+Pipeline:
   1. Load validated JSONL rows.
   2. Tokenize each example with explicit response-only labels via masking.py.
      When response_only=True (default): labels contain -100 for all non-assistant
@@ -22,9 +22,10 @@ never contribute to the loss.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from datasets import Dataset
+from transformers import PreTrainedTokenizerBase
 
 from ..utils.io import read_jsonl
 from ..utils.logging import get_logger
@@ -34,9 +35,50 @@ from .splitter import split_train_val
 log = get_logger(__name__)
 
 
+def _tokenize_row(
+    row: dict[str, Any],
+    tokenizer: PreTrainedTokenizerBase,
+    chat_template: str | None,
+) -> dict[str, list[int]] | None:
+    """Return tokenized example dict, or None if overlong / invalid."""
+    messages = row["messages"]
+    tools = row.get("tools") or None
+    try:
+        packed = tokenize_conversation(
+            messages,
+            tokenizer,
+            tools=tools,
+            chat_template=chat_template,
+            verify_boundary=False,
+        )
+    except Exception as e:
+        log.warning("Skipping example: tokenization/masking failed: %s", e)
+        return None
+
+    leaks = audit_non_assistant_leakage(
+        messages,
+        tokenizer,
+        packed["labels"],
+        tools=tools,
+        chat_template=chat_template,
+    )
+    if leaks:
+        log.warning(
+            "Skipping example: %d trainable tokens in non-assistant prefix (first=%s)",
+            len(leaks),
+            leaks[:5],
+        )
+        return None
+
+    return {
+        "input_ids": packed["input_ids"],
+        "labels": packed["labels"],
+    }
+
+
 def build_datasets(
     processed_path: Path,
-    tokenizer,
+    tokenizer: PreTrainedTokenizerBase,
     max_seq_length: int,
     val_fraction: float,
     split_seed: int,
