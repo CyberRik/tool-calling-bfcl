@@ -24,7 +24,7 @@ from pathlib import Path
 
 import torch
 from peft import get_peft_model, prepare_model_for_kbit_training
-from transformers import AutoModelForCausalLM
+from transformers import AutoModelForCausalLM, DataCollatorForSeq2Seq
 from trl import SFTConfig, SFTTrainer
 
 from ..data.dataset import build_datasets
@@ -95,6 +95,7 @@ def run_training(cfg: DotDict) -> Path:
         max_train_examples=cfg.data.get("max_train_examples"),
         max_val_examples=cfg.data.get("max_val_examples"),
         chat_template=training_template,
+        response_only=use_response_only,
     )
 
     if cfg.train.overfit_single_batch:
@@ -174,12 +175,23 @@ def run_training(cfg: DotDict) -> Path:
         dataset_kwargs={"skip_prepare_dataset": True},
     )
 
+    # DataCollatorForSeq2Seq pads input_ids with pad_token_id and pads labels
+    # with -100, so padding positions never contribute to the loss. This is
+    # required when the dataset carries pre-built labels (skip_prepare_dataset).
+    data_collator = DataCollatorForSeq2Seq(
+        tokenizer=tokenizer,
+        pad_to_multiple_of=8,
+        label_pad_token_id=-100,
+        padding=True,
+    )
+
     trainer = SFTTrainer(
         model=model,
         args=sft_config,
         train_dataset=train_ds,
         eval_dataset=val_ds if len(val_ds) > 0 else None,
         processing_class=tokenizer,
+        data_collator=data_collator,
         callbacks=[CleanLogCallback()],
     )
 
