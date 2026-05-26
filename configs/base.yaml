@@ -71,6 +71,24 @@ data:
   # Shuffle seed for the train/val split.
   split_seed: 1234
 
+# ----- ToolACE dataset (isolated staging area - does not affect training) -----
+# This block is read ONLY by scripts/download_toolace.py and scripts/inspect_toolace.py.
+# No training code reads it. Setting enabled: true here has NO effect on the
+# training pipeline - inclusion in training requires manually copying the file
+# to paths.train_raw. See docs/TOOLACE_INTEGRATION.md for the full workflow.
+#
+# Key difference from xLAM: ToolACE contains multi-turn trajectories with
+# tool-result reinjection. Audit trajectory depth and context-length distribution
+# with inspect_toolace.py BEFORE promoting to training.
+toolace:
+  # HuggingFace dataset identifier (Apache 2.0, public - no token required).
+  hf_dataset: "Team-ACE/ToolACE"
+  # Where download_toolace.py writes the raw JSONL cache.
+  # Deliberately separate from paths.train_raw and data/xlam/.
+  raw_cache: ./data/toolace/raw/toolace.jsonl
+  # Documentation-only flag. NOT wired to training or preprocessing.
+  enabled: false
+
 # ----- xLAM dataset (isolated staging area - does not affect training) -----
 # This block is read ONLY by scripts/download_xlam.py and scripts/inspect_xlam.py.
 # No training code reads it. Setting enabled: true here has NO effect on the
