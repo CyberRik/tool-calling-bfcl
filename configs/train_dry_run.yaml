@@ -1,0 +1,34 @@
+# =============================================================================
+# train_dry_run.yaml — 1-2 minute smoke test
+# =============================================================================
+# Used to verify the full pipeline (data load -> tokenize -> forward -> backward
+# -> save) works before launching a real training run. Train on 64 examples for
+# 10 steps. Loss should decrease from the first to the last step; if it does
+# not, something is broken upstream.
+
+extends: train_lora_bf16.yaml
+
+run_name: dry_run
+output_subdir: dry_run
+
+# Override the data section to truncate the dataset.
+data:
+  val_fraction: 0.1
+  drop_overlong: true
+  split_seed: 1234
+  max_train_examples: 64               # NEW key, honored by data/dataset.py
+  max_val_examples: 16
+
+train:
+  num_train_epochs: 1
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 1
+  max_steps: 10                        # hard cap, overrides epochs
+  logging_steps: 1
+  eval_strategy: "no"
+  save_strategy: "no"
+  warmup_ratio: 0.0
+  learning_rate: 2.0e-4
+  overfit_single_batch: false
+  bf16: true
+  gradient_checkpointing: false        # off for speed in dry run

@@ -1,0 +1,38 @@
+# =============================================================================
+# inference.yaml — settings for both the CLI inference script and the API
+# =============================================================================
+
+extends: base.yaml
+
+inference:
+  # Path to the LoRA adapter directory. If null, runs the base model alone.
+  # After training, point this at outputs/checkpoints/<run_name>/final
+  # (or whichever checkpoint subdir you want).
+  adapter_path: null
+
+  # Generation kwargs passed straight to model.generate().
+  max_new_tokens: 512
+  do_sample: false           # greedy is the right default for tool calls
+  temperature: 0.0
+  top_p: 1.0
+  repetition_penalty: 1.0
+  # Stop generating after these strings. Useful when the chat template emits
+  # a model-specific end marker.
+  stop_strings: []
+
+  # If true, strict-validate the model's tool call JSON against the provided
+  # tool schema. See validators/tool_call_validator.py for details.
+  validate_tool_call: true
+
+  # If true, the engine merges the LoRA adapter into the base weights at load
+  # time. This is faster at inference but uses more memory; leave false for
+  # quick iteration and turn on for production.
+  merge_adapter: false
+
+api:
+  host: 127.0.0.1
+  port: 8000
+  # CORS is off by default. Add origins here if you point a frontend at it.
+  cors_origins: []
+  # Stream tokens token-by-token via SSE on /chat/stream.
+  enable_streaming: true

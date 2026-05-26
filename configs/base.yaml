@@ -1,0 +1,52 @@
+# =============================================================================
+# base.yaml — shared settings imported by every other config via `extends:`
+# =============================================================================
+# Every other config file in this directory starts with:
+#     extends: base.yaml
+# and only overrides the keys it wants to change. This keeps the surface small
+# and changes auditable. See src/toolcall_lm/utils/config.py for the merge rule.
+
+seed: 42
+
+# ----- Paths -----
+# These resolve relative to the repo root unless absolute. They MUST match the
+# directories created by .env / your dataset setup.
+paths:
+  data_dir: ./data
+  output_dir: ./outputs
+  bfcl_data: ./data/bfcl
+  train_raw: ./data/train/raw
+  train_processed: ./data/train/processed
+  checkpoints: ./outputs/checkpoints
+  logs: ./outputs/logs
+
+# ----- Model -----
+model:
+  # HuggingFace identifier. Override via env BASE_MODEL or on the CLI.
+  name: Qwen/Qwen3-8B
+  # dtype for non-quantized loads: "bfloat16" on Blackwell, "float16" elsewhere.
+  dtype: bfloat16
+  # attn_implementation: "sdpa" works everywhere; "flash_attention_2" is faster
+  # if flash-attn is installed and compatible with your ARM build.
+  attn_implementation: sdpa
+  # Trust remote code is required for some chat templates (Qwen included).
+  trust_remote_code: true
+
+# ----- Tokenizer -----
+tokenizer:
+  # Padding side matters for SFT. "right" is correct for causal LM training
+  # because we mask out pad tokens in the loss; "left" is for generation.
+  padding_side_train: right
+  padding_side_infer: left
+  # Sequence length cap applied at tokenization. Longer examples are dropped
+  # (see data/dataset.py) rather than truncated, to avoid corrupting tool calls.
+  max_seq_length: 4096
+
+# ----- Data -----
+data:
+  # Validation split fraction taken from the processed train set.
+  val_fraction: 0.05
+  # Drop examples whose tokenized length exceeds max_seq_length.
+  drop_overlong: true
+  # Shuffle seed for the train/val split.
+  split_seed: 1234

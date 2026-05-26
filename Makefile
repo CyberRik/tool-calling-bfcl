@@ -1,0 +1,47 @@
+# Shortcut commands. These are exactly what the README documents; the Makefile
+# just saves typing. Run `make help` to see them.
+
+.PHONY: help verify download preprocess inspect train train-dry infer serve eval test
+
+help:
+	@echo "Common targets:"
+	@echo "  make verify       check GPU, torch, transformers, bitsandbytes"
+	@echo "  make download     fetch BFCL data into \$$DATA_DIR/bfcl"
+	@echo "  make preprocess   raw training JSONL -> processed JSONL"
+	@echo "  make inspect      print a few processed examples + schema check"
+	@echo "  make train-dry    10-step smoke test on tiny slice"
+	@echo "  make train        full LoRA SFT (configs/train_lora_bf16.yaml)"
+	@echo "  make infer        non-interactive inference test prompts"
+	@echo "  make serve        launch FastAPI server on \$$API_PORT"
+	@echo "  make eval         run BFCL on the latest adapter"
+	@echo "  make test         pytest suite"
+
+verify:
+	python scripts/verify_env.py
+
+download:
+	bash scripts/download_bfcl.sh
+
+preprocess:
+	python scripts/preprocess_data.py --config configs/base.yaml
+
+inspect:
+	python scripts/inspect_data.py --config configs/base.yaml --n 3
+
+train-dry:
+	python scripts/train.py --config configs/train_dry_run.yaml
+
+train:
+	python scripts/train.py --config configs/train_lora_bf16.yaml
+
+infer:
+	python scripts/inference.py --config configs/inference.yaml --mode batch
+
+serve:
+	python scripts/serve.py --config configs/inference.yaml
+
+eval:
+	python scripts/eval_bfcl.py --config configs/eval_bfcl.yaml
+
+test:
+	pytest -v
