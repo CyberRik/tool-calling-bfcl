@@ -15,14 +15,25 @@ from peft import LoraConfig, TaskType
 
 def build_lora_config(lora_cfg: dict[str, Any]) -> LoraConfig:
     """Construct a PEFT LoraConfig from the YAML `lora:` block."""
-    return LoraConfig(
-        r=lora_cfg["r"],
-        lora_alpha=lora_cfg["alpha"],
-        lora_dropout=lora_cfg["dropout"],
-        bias=lora_cfg.get("bias", "none"),
-        target_modules=list(lora_cfg["target_modules"]),
-        task_type=TaskType[lora_cfg.get("task_type", "CAUSAL_LM")],
-    )
+    modules_to_save = lora_cfg.get("modules_to_save")
+    kwargs: dict[str, Any] = {
+
+        "r": lora_cfg["r"],
+
+        "lora_alpha": lora_cfg["alpha"],
+
+        "lora_dropout": lora_cfg["dropout"],
+
+        "bias": lora_cfg.get("bias", "none"),
+
+        "target_modules": list(lora_cfg["target_modules"]),
+
+        "task_type": TaskType[lora_cfg.get("task_type", "CAUSAL_LM")],
+    }
+    if modules_to_save:
+        kwargs["modules_to_save"] = list(modules_to_save)
+        
+    return LoraConfig(**kwargs)
 
 
 def build_bnb_config(quant_cfg: dict[str, Any]):

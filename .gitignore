@@ -9,7 +9,6 @@ venv/
 # Local data and outputs
 .env
 .hf_cache/
-data/
 outputs/
 wandb/
 *.log

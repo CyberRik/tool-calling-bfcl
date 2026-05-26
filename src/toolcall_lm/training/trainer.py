@@ -1,12 +1,12 @@
-"""SFT training entry point.
+"""SFT training entry point with explicit assistant-only labels.
 
 `run_training(cfg)` ties everything together:
 
   1. Set the seed.
-  2. Load tokenizer + base model (optionally quantized).
-  3. Attach a LoRA adapter via PEFT.
-  4. Build train + val datasets from the processed JSONL.
-  5. Configure TRL's SFTTrainer.
+  2. Load tokenizer (dedicated pad token + training chat template).
+  3. Pretokenize datasets with explicit assistant-only labels.
+  4. Load base model, resize embeddings, attach LoRA (incl. embed/lm_head if needed).
+  5. Configure TRL's SFTTrainer on pretokenized `input_ids` + `labels`.
   6. Train.
   7. Save the adapter + tokenizer.
 
@@ -20,12 +20,11 @@ Failure modes you'll actually hit:
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import torch
 from peft import get_peft_model, prepare_model_for_kbit_training
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoModelForCausalLM
 from trl import SFTConfig, SFTTrainer
 
 from ..data.dataset import build_datasets
@@ -34,6 +33,11 @@ from ..utils.logging import get_logger, setup_logging
 from ..utils.seed import set_seed
 from .callbacks import CleanLogCallback
 from .lora_config import build_bnb_config, build_lora_config
+from .tokenizer_setup import (
+    extra_lora_modules_to_save,
+    load_training_tokenizer,
+    resize_model_embeddings,
+)
 
 log = get_logger(__name__)
 
@@ -48,16 +52,32 @@ def run_training(cfg: DotDict) -> Path:
     set_seed(cfg.seed)
     _persist_resolved_config(cfg, output_root)
 
+    masking_cfg = cfg.get("masking", DotDict({}))
+    use_response_only = masking_cfg.get("response_only", True)
+
     # ---- Tokenizer ----
     log.info("Loading tokenizer for %s", cfg.model.name)
-    tokenizer = AutoTokenizer.from_pretrained(
-        cfg.model.name, trust_remote_code=cfg.model.trust_remote_code
-    )
-    tokenizer.padding_side = cfg.tokenizer.padding_side_train
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
+    if use_response_only:
+        tokenizer = load_training_tokenizer(
+            cfg.model.name,
+            trust_remote_code=cfg.model.trust_remote_code,
+            padding_side=cfg.tokenizer.padding_side_train,
+            pad_token=cfg.tokenizer.get("pad_token", "<|ft_pad|>"),
+            use_training_template=True,
+        )
+        training_template = tokenizer.chat_template
+    else:
+        from transformers import AutoTokenizer
 
-    # ---- Datasets ----
+        tokenizer = AutoTokenizer.from_pretrained(
+            cfg.model.name, trust_remote_code=cfg.model.trust_remote_code
+        )
+        tokenizer.padding_side = cfg.tokenizer.padding_side_train
+        if tokenizer.pad_token is None:
+            tokenizer.pad_token = tokenizer.eos_token
+        training_template = None
+
+    # ---- Datasets (pretokenized) ----
     processed_file = resolve_path(paths.train_processed) / "train.jsonl"
     if not processed_file.exists():
         raise FileNotFoundError(
@@ -74,12 +94,10 @@ def run_training(cfg: DotDict) -> Path:
         drop_overlong=cfg.data.drop_overlong,
         max_train_examples=cfg.data.get("max_train_examples"),
         max_val_examples=cfg.data.get("max_val_examples"),
+        chat_template=training_template,
     )
 
     if cfg.train.overfit_single_batch:
-        # Repeat the same single example over and over. Loss should fall to
-        # near-zero within ~50 steps; if it doesn't, the loss is not
-        # actually flowing into the adapter.
         train_ds = train_ds.select(range(1))
         val_ds = val_ds.select(range(min(1, len(val_ds))))
         log.warning("OVERFIT MODE: training on 1 example to verify the loop")
@@ -97,18 +115,25 @@ def run_training(cfg: DotDict) -> Path:
         device_map="auto",
         trust_remote_code=cfg.model.trust_remote_code,
     )
-    # Without this, gradient checkpointing + quant misbehaves.
+
+    if use_response_only:
+        resize_model_embeddings(model, tokenizer)
+
     if bnb_config is not None:
         model = prepare_model_for_kbit_training(
             model, use_gradient_checkpointing=cfg.train.gradient_checkpointing
         )
     if cfg.train.gradient_checkpointing:
-        # Required so the inputs flowing into the checkpointed forward pass
-        # don't get detached from autograd.
         model.enable_input_require_grads()
 
     # ---- LoRA ----
-    lora_config = build_lora_config(cfg.lora)
+    lora_cfg = dict(cfg.lora)
+    extra_modules = extra_lora_modules_to_save(tokenizer)
+    if extra_modules and not lora_cfg.get("modules_to_save"):
+        lora_cfg["modules_to_save"] = extra_modules
+        log.info("LoRA modules_to_save extended for new pad token: %s", extra_modules)
+
+    lora_config = build_lora_config(lora_cfg)
     model = get_peft_model(model, lora_config)
     model.print_trainable_parameters()
 
@@ -143,11 +168,12 @@ def run_training(cfg: DotDict) -> Path:
         seed=cfg.train.seed,
         dataloader_num_workers=cfg.train.dataloader_num_workers,
         max_length=cfg.tokenizer.max_seq_length,
-        dataset_text_field="text",
-        packing=False,    # safer default; flip to True for big homogeneous datasets
+        completion_only_loss=False,
+        assistant_only_loss=False,
+        packing=False,
+        dataset_kwargs={"skip_prepare_dataset": True},
     )
 
-    # ---- Trainer ----
     trainer = SFTTrainer(
         model=model,
         args=sft_config,
@@ -157,11 +183,10 @@ def run_training(cfg: DotDict) -> Path:
         callbacks=[CleanLogCallback()],
     )
 
-    log.info("Starting training")
+    log.info("Starting training (response_only=%s)", use_response_only)
     trainer.train()
     log.info("Training complete")
 
-    # ---- Save ----
     final_dir = output_root / "final"
     trainer.model.save_pretrained(final_dir)
     tokenizer.save_pretrained(final_dir)
@@ -171,7 +196,6 @@ def run_training(cfg: DotDict) -> Path:
 
 
 def _persist_resolved_config(cfg: DotDict, output_dir: Path) -> None:
-    """Drop a copy of the resolved config alongside the checkpoint."""
     out = output_dir / "resolved_config.json"
     with open(out, "w") as f:
         json.dump(_to_plain_dict(cfg), f, indent=2)

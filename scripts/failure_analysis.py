@@ -1,5 +1,5 @@
 """CLI: standalone failure analysis on an existing BFCL run.
-
+#Faulty script have to fix
 Use this when you've already produced BFCL results and want to re-categorize
 the failures (e.g. after editing the rules in
 toolcall_lm.eval.failure_analysis).
