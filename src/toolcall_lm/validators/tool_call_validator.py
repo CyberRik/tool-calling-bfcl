@@ -6,6 +6,18 @@ declared `parameters` (which is a JSON Schema object).
 The validator returns a structured Result that's also used by
 failure_analysis.py to categorize benchmark mistakes — keep the result
 fields stable.
+
+V2 fields added (all optional, default None):
+    hallucinated_tool_name  — set when the called tool is not in the available
+                              tool list at all (CATEGORY_WRONG_TOOL without a
+                              match in tools).  Enables per-tool hallucination
+                              frequency counting.
+    normalized_tool_name    — the canonical name from the tool spec that was
+                              matched (or the called name if unmatched).
+    schema_failure_type     — fine-grained classification of the first schema
+                              violation (missing_required | extra_argument |
+                              type_error | wrong_tool_hallucinated |
+                              wrong_tool_expected).
 """
 
 from __future__ import annotations
@@ -18,10 +30,22 @@ from jsonschema.exceptions import ValidationError
 
 from .json_parser import ToolCallCandidate
 
+# Schema failure type constants (for ValidationResult.schema_failure_type)
+SCHEMA_FAIL_HALLUCINATED_TOOL = "wrong_tool_hallucinated"  # tool not in list
+SCHEMA_FAIL_WRONG_EXPECTED    = "wrong_tool_expected"       # tool exists but not expected
+SCHEMA_FAIL_MISSING_REQUIRED  = "missing_required"
+SCHEMA_FAIL_EXTRA_ARGUMENT    = "extra_argument"
+SCHEMA_FAIL_TYPE_ERROR        = "type_error"
+
 
 @dataclass
 class ValidationResult:
-    """Outcome of validating one tool call candidate."""
+    """Outcome of validating one tool call candidate.
+
+    Backwards-compatible: the three V2 fields (hallucinated_tool_name,
+    normalized_tool_name, schema_failure_type) default to None and are
+    ignored by all pre-V2 call sites.
+    """
 
     valid: bool
     # Diagnostic categories. Multiple may be set if the call fails several
@@ -31,6 +55,11 @@ class ValidationResult:
     messages: list[str] = field(default_factory=list)
     # The matched tool name if any, useful for downstream reporting.
     matched_tool: str | None = None
+
+    # V2: semantic failure metadata
+    hallucinated_tool_name: str | None = None  # name not in available tools
+    normalized_tool_name: str | None = None    # canonical name from tool spec
+    schema_failure_type: str | None = None     # SCHEMA_FAIL_* constant
 
     def add(self, category: str, message: str) -> None:
         self.categories.append(category)
@@ -73,11 +102,18 @@ def validate_call(
     tool = _find_tool(name, tools)
     if tool is None:
         result.valid = False
+        result.hallucinated_tool_name = name            # V2: capture the hallucinated name
+        result.schema_failure_type = SCHEMA_FAIL_HALLUCINATED_TOOL  # V2
         result.add(CATEGORY_WRONG_TOOL, f"tool '{name}' is not in the available tools")
         return result
 
+    # V2: record the canonical tool name from the spec
+    result.normalized_tool_name = tool["function"]["name"]
+
     if expected_tool_name and name != expected_tool_name:
         result.valid = False
+        if result.schema_failure_type is None:
+            result.schema_failure_type = SCHEMA_FAIL_WRONG_EXPECTED  # V2
         result.add(
             CATEGORY_WRONG_TOOL,
             f"called '{name}' but expected '{expected_tool_name}'",
@@ -86,6 +122,9 @@ def validate_call(
     schema_problems = _validate_args(args, tool["function"].get("parameters", {}))
     for category, message in schema_problems:
         result.valid = False
+        # V2: record the first schema failure type encountered
+        if result.schema_failure_type is None:
+            result.schema_failure_type = _schema_fail_type(category)
         result.add(category, message)
 
     return result
@@ -128,3 +167,12 @@ def _classify(err: ValidationError) -> str:
 def _format_error(err: ValidationError) -> str:
     path = ".".join(str(p) for p in err.path) or "<root>"
     return f"{path}: {err.message}"
+
+
+def _schema_fail_type(category: str) -> str:
+    """Map a V1 category string to the corresponding SCHEMA_FAIL_* constant."""
+    if category == CATEGORY_MISSING_ARGS:
+        return SCHEMA_FAIL_MISSING_REQUIRED
+    if category == CATEGORY_EXTRA_ARGS:
+        return SCHEMA_FAIL_EXTRA_ARGUMENT
+    return SCHEMA_FAIL_TYPE_ERROR

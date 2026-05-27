@@ -1,6 +1,6 @@
 """Classify BFCL failures into intelligible buckets.
 
-Categories (the requested ones):
+V1 categories (backwards-compatible, unchanged):
   - wrong_tool             called something other than the expected tool
   - missing_arguments      omitted a required parameter
   - hallucinated_arguments invented a parameter not in the schema
@@ -9,23 +9,45 @@ Categories (the requested ones):
   - should_have_clarified  the example expected a clarifying question but model called a tool
   - should_have_refused    the example expected refusal but model called a tool
 
-The classifier is rule-based. Each rule sets a single category; multiple
-categories can apply per example. Designed to be edited as you discover
-patterns specific to your model.
+V2 taxonomy (FailureCategory enum, richer FailureRecord dataclass):
+  See eval/taxonomy.py for the full category list.  The V2 path runs through
+  _classify_row_v2() and the results are stored in ``failure_records`` on each
+  example entry and aggregated in the ``taxonomy_v2`` section of the report.
+  _classify_row() delegates to _classify_row_v2() and projects back to V1
+  strings, so all existing callers continue to work unchanged.
+
+The classifier is rule-based. Each rule produces one FailureRecord; multiple
+records can apply per example. Designed to be edited as you discover patterns
+specific to your model.
+
+Optional event logging:
+  Pass ``event_log`` (an EventLogger instance from eval/event_log.py) to
+  analyze_results() to stream structured per-example events to JSONL files.
 """
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 from pathlib import Path
 from typing import Iterable
-import ast
 
 from ..utils.io import write_json_atomic
 from ..utils.logging import get_logger
-from ..validators.json_parser import parse_tool_calls
+from ..validators.json_parser import (
+    PARSER_FAILURE_NO_TOOL_CALL,
+    PARSER_FAILURE_PARTIAL_JSON,
+    parse_tool_calls,
+)
 from ..validators.tool_call_validator import validate_call
+from .event_log import EventLogger
+from .taxonomy import (
+    FailureCategory,
+    FailureRecord,
+    records_to_v1_categories,
+    records_to_v2_counter,
+)
 
 log = get_logger(__name__)
 
@@ -37,14 +59,24 @@ _PROSE_THRESHOLD = 40
 def analyze_results(
     results_dir: Path,
     out_path: Path,
+    event_log: EventLogger | None = None,
 ) -> dict:
     """Walk every per-category result file from a BFCL run, classify failures.
 
     Args:
         results_dir: directory holding BFCL prediction JSONL files.
         out_path:    where to write the aggregated report (json).
+        event_log:   optional EventLogger for streaming JSONL event output.
+                     Pass None (default) to skip structured event logging.
+
+    Returns a dict with keys:
+        total_examples_seen  : int
+        by_category          : {v1_category: count}   (V1-compatible)
+        examples             : list of per-example dicts (capped at 200)
+        taxonomy_v2          : {by_v2_category: {category: count}}  (V2)
     """
     counters: dict[str, int] = {}
+    v2_counters: dict[str, int] = {}
     examples: list[dict] = []
     total = 0
 
@@ -68,23 +100,46 @@ def analyze_results(
 
         for row in rows:
             total += 1
-            categories = _classify_row(row)
-            if not categories:
+            example_id = str(row.get("id") or row.get("idx") or "")
+
+            # V2 classification (FailureRecord list)
+            failure_records = _classify_row_v2(row)
+
+            if not failure_records:
                 continue
-            for c in categories:
+
+            # V1 counters (backwards-compatible by_category)
+            v1_cats = records_to_v1_categories(failure_records)
+            for c in v1_cats:
                 counters[c] = counters.get(c, 0) + 1
-            examples.append({
+
+            # V2 counters
+            for k, n in records_to_v2_counter(failure_records).items():
+                v2_counters[k] = v2_counters.get(k, 0) + n
+
+            example_entry: dict = {
                 "file": f.name,
-                "id": row.get("id") or row.get("idx"),
-                "categories": categories,
+                "id": example_id or None,
+                "categories": v1_cats,           # V1-compatible
+                "failure_records": [r.to_dict() for r in failure_records],  # V2
                 "expected": row.get("ground_truth") or row.get("possible_answer"),
                 "got": row.get("result") or row.get("model_response"),
-            })
+            }
+            examples.append(example_entry)
+
+            # Optional event logging
+            if event_log is not None:
+                event_log.log_failure(
+                    failure_records,
+                    example_id=example_id or None,
+                    source_file=f.name,
+                )
 
     report = {
         "total_examples_seen": total,
-        "by_category": counters,
-        "examples": examples[:200],          # cap so the file stays browsable
+        "by_category": counters,                     # V1-compatible (unchanged shape)
+        "examples": examples[:200],                  # cap so the file stays browsable
+        "taxonomy_v2": {"by_v2_category": v2_counters},  # V2 addition
     }
     write_json_atomic(out_path, report)
     log.info("Wrote failure analysis to %s", out_path)
@@ -92,7 +147,7 @@ def analyze_results(
 
 
 # ---------------------------------------------------------------------------
-# Classifier
+# Classifier — V1 public API (unchanged return type)
 # ---------------------------------------------------------------------------
 
 
@@ -113,7 +168,7 @@ def classify_output(
         expected: Optional expected tool name string for wrong_tool detection.
 
     Returns:
-        List of failure category strings. Empty = output appears valid.
+        List of V1 failure category strings. Empty = output appears valid.
     """
     row: dict = {"result": text}
     if tools:
@@ -123,12 +178,47 @@ def classify_output(
     return _classify_row(row)
 
 
+def classify_output_v2(
+    text: str,
+    tools: list[dict] | None = None,
+    expected: str | None = None,
+) -> list[FailureRecord]:
+    """V2 version of classify_output — returns structured FailureRecords.
+
+    Same semantics as classify_output() but returns FailureRecord objects
+    with richer metadata (tool_name, field_path, parser_strategy, etc.).
+    """
+    row: dict = {"result": text}
+    if tools:
+        row["function"] = tools
+    if expected:
+        row["ground_truth"] = expected
+    return _classify_row_v2(row)
+
+
 def _classify_row(row: dict) -> list[str]:
-    """Return zero or more failure categories for one BFCL row.
+    """Return zero or more V1 failure category strings for one BFCL row.
+
+    Delegates to _classify_row_v2() and projects the FailureRecord list back
+    to V1 strings.  Return type and semantics are unchanged.
+    """
+    return records_to_v1_categories(_classify_row_v2(row))
+
+
+# ---------------------------------------------------------------------------
+# Classifier — V2 internal implementation
+# ---------------------------------------------------------------------------
+
+
+def _classify_row_v2(row: dict) -> list[FailureRecord]:
+    """Return zero or more FailureRecords for one BFCL row.
 
     The "result" field is what the model produced; "possible_answer" or
     "ground_truth" is what BFCL considered correct. Schemas vary across
-    BFCL versions so we accept several names.
+    BFCL versions so we accept several field names.
+
+    Empty list means the output appears correct (or the row had no parseable
+    content to classify).
     """
     raw = _get_model_text(row)
     if raw is None:
@@ -137,32 +227,54 @@ def _classify_row(row: dict) -> list[str]:
     candidates = parse_tool_calls(raw)
     expected = _get_expected(row)
 
-    cats: list[str] = []
+    records: list[FailureRecord] = []
 
     if not candidates:
-        # The model produced text but no parseable call.
+        # Model produced text but no parseable call.
         if expected and _expected_is_refusal(expected):
-            return []                   # correct: refused
-        cats.append("invalid_json")
-        return cats
+            return []   # correct: the model correctly refused
+        records.append(FailureRecord(
+            category=FailureCategory.NO_TOOL_CALL,
+            detail="model output contained no parseable tool call",
+        ))
+        return records
 
-    # Sub-check: any parse failures among the candidates?
-    if any(c.parsed is None for c in candidates):
-        cats.append("invalid_json")
+    # Collect parser-level failures (candidates where parsed is None).
+    for c in candidates:
+        if c.parsed is not None:
+            continue
+        # Distinguish partial JSON from fully malformed.
+        if c.failure_type == PARSER_FAILURE_PARTIAL_JSON:
+            cat = FailureCategory.PARTIAL_JSON
+        else:
+            cat = FailureCategory.MALFORMED_JSON
+        records.append(FailureRecord(
+            category=cat,
+            detail=c.error,
+            parser_strategy=c.strategy_used,
+        ))
 
+    # Behavioral checks — apply before schema checks; they short-circuit.
     if expected and _expected_is_clarification(expected):
-        cats.append("should_have_clarified")
-        return cats
+        records.append(FailureRecord(
+            category=FailureCategory.SHOULD_HAVE_CLARIFIED,
+            detail="expected clarifying question, model produced tool call",
+        ))
+        return records
 
     if expected and _expected_is_refusal(expected):
-        cats.append("should_have_refused")
-        return cats
+        records.append(FailureRecord(
+            category=FailureCategory.SHOULD_HAVE_REFUSED,
+            detail="expected refusal, model produced tool call",
+        ))
+        return records
 
-    # Compare structurally against expected tool calls.
+    # Schema / semantic checks on each successfully parsed candidate.
     expected_calls = _normalize_expected_calls(expected)
     available_tools = row.get("function") or row.get("functions") or []
-    # `function` is the schema for the current example; wrap if needed.
     tools = _wrap_tools(available_tools)
+
+    seen_cats: set[str] = set()
 
     for c in candidates:
         if c.parsed is None:
@@ -170,15 +282,74 @@ def _classify_row(row: dict) -> list[str]:
         match = _best_expected_match(c.parsed, expected_calls)
         expected_name = match["name"] if match else None
         v = validate_call(c, tools, expected_tool_name=expected_name)
-        for cat in v.categories:
-            if cat not in cats:
-                cats.append(cat)
 
-    # Heuristic: if the model wrapped its call in long prose.
+        for v_cat, v_msg in zip(v.categories, v.messages):
+            if v_cat in seen_cats:
+                continue
+            seen_cats.add(v_cat)
+
+            # Map V1 validator category → V2 FailureCategory with richer context.
+            if v_cat == "wrong_tool":
+                if v.hallucinated_tool_name is not None:
+                    # The tool was not in the available list at all.
+                    fc = FailureCategory.TOOL_HALLUCINATION
+                    tool_name = v.hallucinated_tool_name
+                else:
+                    fc = FailureCategory.WRONG_TOOL
+                    tool_name = c.parsed["name"]
+                records.append(FailureRecord(
+                    category=fc,
+                    detail=v_msg,
+                    tool_name=tool_name,
+                    parser_strategy=c.strategy_used,
+                ))
+            elif v_cat == "missing_arguments":
+                records.append(FailureRecord(
+                    category=FailureCategory.MISSING_ARGUMENTS,
+                    detail=v_msg,
+                    tool_name=v.normalized_tool_name or c.parsed["name"],
+                    field_path=_extract_field_path(v_msg),
+                    parser_strategy=c.strategy_used,
+                ))
+            elif v_cat == "hallucinated_arguments":
+                records.append(FailureRecord(
+                    category=FailureCategory.ARGUMENT_DRIFT,
+                    detail=v_msg,
+                    tool_name=v.normalized_tool_name or c.parsed["name"],
+                    field_path=_extract_field_path(v_msg),
+                    parser_strategy=c.strategy_used,
+                ))
+            elif v_cat == "type_mismatch":
+                records.append(FailureRecord(
+                    category=FailureCategory.TYPE_MISMATCH,
+                    detail=v_msg,
+                    tool_name=v.normalized_tool_name or c.parsed["name"],
+                    field_path=_extract_field_path(v_msg),
+                    parser_strategy=c.strategy_used,
+                ))
+            elif v_cat == "invalid_json":
+                records.append(FailureRecord(
+                    category=FailureCategory.MALFORMED_JSON,
+                    detail=v_msg,
+                    parser_strategy=c.strategy_used,
+                ))
+            else:
+                # Unknown V1 category — preserve as UNKNOWN.
+                records.append(FailureRecord(
+                    category=FailureCategory.UNKNOWN,
+                    detail=f"{v_cat}: {v_msg}",
+                    parser_strategy=c.strategy_used,
+                ))
+
+    # Heuristic: if the model wrapped its call in long prose → FORMAT_DRIFT.
     if _has_unnecessary_prose(raw):
-        cats.append("unnecessary_prose")
+        if FailureCategory.FORMAT_DRIFT.value not in {r.category.value for r in records}:
+            records.append(FailureRecord(
+                category=FailureCategory.FORMAT_DRIFT,
+                detail="tool call wrapped in unnecessary prose",
+            ))
 
-    return cats
+    return records
 
 
 # def _get_model_text(row: dict) -> str | None:
@@ -323,3 +494,16 @@ def _has_unnecessary_prose(raw: str) -> bool:
         return False
     json_len = last - first + 1
     return (len(raw) - json_len) > _PROSE_THRESHOLD
+
+
+def _extract_field_path(message: str) -> str | None:
+    """Pull the leading field path from a jsonschema error message string.
+
+    ValidationResult.messages entries follow the format "<path>: <detail>"
+    produced by _format_error() in tool_call_validator.py.  Returns the path
+    portion, or None if it cannot be found.
+    """
+    if ": " in message:
+        path = message.split(": ", 1)[0].strip()
+        return path if path and path != "<root>" else None
+    return None
