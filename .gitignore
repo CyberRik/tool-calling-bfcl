@@ -10,6 +10,7 @@ venv/
 # Local data and outputs
 .env
 .hf_cache/
+data/train/processed/train.jsonl
 checkpoints/
 wandb/
 *.log
