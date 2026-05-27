@@ -1,0 +1,30 @@
+# =============================================================================
+# blend_recipe.yaml — Configuration for mixing multiple datasets
+# =============================================================================
+# This file controls how `scripts/blend_datasets.py` samples and merges
+# different data sources before preprocessing.
+
+seed: 42
+
+# Delete old JSONL files in the output directory before writing?
+# (Highly recommended so you don't accidentally preprocess old data alongside the new mix)
+clear_output_dir: true
+
+# The final blended file location. `preprocess_data.py` reads from data/train/raw
+# by default, so we write the mix directly there.
+output_file: "./data/train/raw/blended.jsonl"
+
+# Define the mixture
+datasets:
+  - name: "xLAM (Base FC)"
+    path: "./data/xlam/raw/xlam-function-calling-60k.jsonl"
+    weight: 0.70  # Take 70% of the xLAM dataset (~42,000 rows)
+
+  - name: "ToolACE (Multi-turn)"
+    path: "./data/toolace/raw/toolace.jsonl"
+    weight: 0.30  # Take 30% of ToolACE
+
+  # Example of using an exact count instead of a weight fraction:
+  # - name: "Toy Data"
+  #   path: "./data/train/raw_disabled/toy.jsonl"
+  #   count: 50

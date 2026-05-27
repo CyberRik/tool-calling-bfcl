@@ -30,6 +30,9 @@ verify:
 download:
 	bash scripts/download_bfcl.sh
 
+blend:
+	python scripts/blend_datasets.py --recipe configs/blend_recipe.yaml
+
 preprocess:
 	python scripts/preprocess_data.py --config configs/base.yaml
 
@@ -74,3 +77,4 @@ download-toolace:
 
 inspect-toolace:
 	python scripts/inspect_toolace.py
+.py
