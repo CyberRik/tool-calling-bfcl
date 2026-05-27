@@ -1,0 +1,11 @@
+# inference_xlam_exp1.yaml — sanity generations after xLAM Experiment 1
+
+extends: inference.yaml
+
+inference:
+  adapter_path: outputs/checkpoints/xlam_exp1/final
+  max_new_tokens: 512
+  do_sample: false
+  temperature: 0.0
+  validate_tool_call: true
+  merge_adapter: false

@@ -12,6 +12,7 @@ import sys
 import typer
 from dotenv import load_dotenv
 
+from toolcall_lm.eval.event_log import EventLogger
 from toolcall_lm.eval.failure_analysis import analyze_results
 from toolcall_lm.utils.config import apply_env_overrides, load_config, resolve_path
 from toolcall_lm.utils.logging import setup_logging
@@ -27,6 +28,11 @@ def main(
                                        help="override results dir"),
     out: str | None = typer.Option(None, "--out",
                                    help="override output report path"),
+    events_dir: str | None = typer.Option(
+        None,
+        "--events-dir",
+        help="optional directory for JSONL failure event logs",
+    ),
 ):
     setup_logging()
     cfg = apply_env_overrides(load_config(config))
@@ -39,7 +45,8 @@ def main(
         else resolve_path(cfg.paths.output_dir) / cfg.eval.metrics_subdir / "failure_analysis.json"
     )
 
-    report = analyze_results(results_dir, out_path)
+    event_log = EventLogger(log_dir=events_dir) if events_dir else None
+    report = analyze_results(results_dir, out_path, event_log=event_log)
     typer.echo(f"\nReport written to {out_path}")
     typer.echo(f"Total examples : {report['total_examples_seen']}")
     typer.echo("By category:")

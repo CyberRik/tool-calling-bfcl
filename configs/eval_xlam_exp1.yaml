@@ -1,0 +1,35 @@
+# =============================================================================
+# eval_xlam_exp1.yaml — post-training BFCL eval for xLAM Experiment 1
+# =============================================================================
+# Run AFTER training completes. Set adapter_path to the saved LoRA checkpoint.
+# Compare outputs against baseline metrics using scripts/compare_runs.py and
+# scripts/compare_taxonomy_deltas.py.
+
+extends: eval_bfcl.yaml
+
+eval:
+  bfcl_model_name: "Qwen/Qwen3-8B"
+
+  # Override on the remote host, e.g.:
+  #   export TOOLCALL_LM_ADAPTER=outputs/checkpoints/xlam_exp1/final
+  adapter_path: null
+
+  backend: local
+
+  categories:
+    - simple_python
+    - parallel
+    - multiple
+    - irrelevance
+    - multi_turn_base
+    - multi_turn_miss_param
+    - multi_turn_long_context
+
+  temperature: 0
+  max_tokens: 512
+
+  results_subdir: bfcl_results_xlam_exp1
+  metrics_subdir: bfcl_metrics_xlam_exp1
+
+  gpu_memory_utilization: 0.9
+  run_failure_analysis: true

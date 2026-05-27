@@ -15,6 +15,7 @@ import typer
 from dotenv import load_dotenv
 
 from toolcall_lm.eval.bfcl_runner import run_bfcl
+from toolcall_lm.eval.event_log import EventLogger
 from toolcall_lm.eval.failure_analysis import analyze_results
 from toolcall_lm.utils.config import apply_env_overrides, load_config, resolve_path
 from toolcall_lm.utils.logging import setup_logging
@@ -37,8 +38,12 @@ def main(config: str = typer.Option("configs/eval_bfcl.yaml", "--config", "-c"))
 
     if cfg.eval.run_failure_analysis:
         results_dir = resolve_path(cfg.paths.output_dir) / cfg.eval.results_subdir
-        out_path = resolve_path(cfg.paths.output_dir) / cfg.eval.metrics_subdir / "failure_analysis.json"
-        report = analyze_results(results_dir, out_path)
+        metrics_dir = resolve_path(cfg.paths.output_dir) / cfg.eval.metrics_subdir
+        out_path = metrics_dir / "failure_analysis.json"
+        events_dir = metrics_dir / "events"
+        event_log = EventLogger(log_dir=events_dir)
+        report = analyze_results(results_dir, out_path, event_log=event_log)
+        typer.echo(f"Failure event logs: {events_dir}")
         typer.echo("\n=== Failure analysis ===")
         for cat, count in sorted(report["by_category"].items(), key=lambda kv: -kv[1]):
             typer.echo(f"  {count:5d}  {cat}")
