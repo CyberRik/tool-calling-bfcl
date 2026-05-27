@@ -34,16 +34,16 @@ eval:
     # - live_simple
     # - live_multiple
     # - all
-    - multi_turn_base
-    - multi_turn_miss_func
-    - multi_turn_miss_param
-    # - multi_turn_long_context
+    # - multi_turn_base
+    # - multi_turn_miss_func
+    # - multi_turn_miss_param
+    - multi_turn_long_context
     # - web_search
     # - memory
 
   # Generation knobs for evaluation. Greedy is required for BFCL fairness.
   temperature: 0
-  max_tokens: 1024
+  max_tokens: 512
 
   # When backend == openai
   api_base: http://127.0.0.1:8000/v1
@@ -53,9 +53,9 @@ eval:
   adapter_path: null
 
   # Where BFCL writes per-category result files.
-  results_subdir: bfcl_results_baseline_new
-  metrics_subdir: bfcl_metrics_baseline_new
+  results_subdir: bfcl_results_baseline_new_multi_turn_long_context
+  metrics_subdir: bfcl_metrics_baseline_new_multi_turn_long_context
 
-  gpu_memory_utilization: 0.8
+  gpu_memory_utilization: 0.9
   # If true, after the BFCL run we automatically run failure analysis.
   run_failure_analysis: false
