@@ -348,9 +348,19 @@ def build_datasets(
 
         use_py = bool(tools_for_tokenization) and train_rng.random() < schema_jitter_probability
         jittered_messages, jittered_tools, schema_fmt = apply_schema_jitter_to_messages(
-            dict(messages),
+            messages,
             tools_for_tokenization,
             use_python_signature=use_py,
+        )
+        assert isinstance(jittered_messages, list), (
+            f"apply_schema_jitter_to_messages returned non-list messages: {type(jittered_messages)}"
+        )
+        assert len(jittered_messages) > 0, "apply_schema_jitter_to_messages returned empty messages list"
+        assert isinstance(jittered_messages[0], dict), (
+            f"jittered_messages[0] is not a dict: {type(jittered_messages[0])}"
+        )
+        assert "role" in jittered_messages[0], (
+            f"jittered_messages[0] missing 'role' key: {list(jittered_messages[0].keys())}"
         )
         train_schema_format_counts[schema_fmt] = train_schema_format_counts.get(schema_fmt, 0) + 1
 
@@ -524,7 +534,7 @@ def build_datasets(
             "labels": packed["labels"],
         })
 
-    log.info("Train: %d records / %d val: %d records",
+    log.info("Train: %d records / val: %d records",
              len(train_records), len(val_records))
 
     # --- Logging summary (train diagnostics) ---
