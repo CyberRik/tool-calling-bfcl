@@ -55,6 +55,6 @@ eval:
   # Where BFCL writes per-category result files.
   results_subdir: bfcl_results_fintuned_onlyXLAM_multiturn
   metrics_subdir: bfcl_metrics_fintuned_onlyXLAM_multiturn
-  gpu_memory_utilization: 0.8
+  gpu_memory_utilization: 0.6
   # If true, after the BFCL run we automatically run failure analysis.
   run_failure_analysis: false
