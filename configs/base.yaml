@@ -71,6 +71,9 @@ data:
   drop_overlong: true
   # Shuffle seed for the train/val split.
   split_seed: 1234
+  # Probability of rendering tools in Python-signature format instead of JSON schema.
+  # Deterministic under split_seed in dataset construction.
+  schema_jitter_probability: 0.5
 
 # ----- ToolACE dataset (isolated staging area - does not affect training) -----
 # This block is read ONLY by scripts/download_toolace.py and scripts/inspect_toolace.py.
