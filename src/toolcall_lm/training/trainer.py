@@ -97,6 +97,7 @@ def run_training(cfg: DotDict) -> Path:
         chat_template=training_template,
         response_only=use_response_only,
         schema_jitter_probability=cfg.data.get("schema_jitter_probability", 0.0),
+        schema_dropout_prob=cfg.data.get("schema_dropout_prob", 0.15),
     )
 
     _log_phase1_dataset_stats(processed_file, train_ds, val_ds)

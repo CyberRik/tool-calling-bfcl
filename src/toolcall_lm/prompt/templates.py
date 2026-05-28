@@ -15,6 +15,7 @@ response is already in `messages`.
 
 from __future__ import annotations
 
+from ..data.thought_injection import clone_and_inject_thought
 from .tool_format import render_tool_block
 
 
@@ -32,6 +33,10 @@ def render_prompt(
         tools: list of tool specs (OpenAI shape). May be None / empty.
         add_generation_prompt: True at inference, False at training.
     """
+    # Inject _thought field into tool schemas (if not already present).
+    if tools:
+        tools = clone_and_inject_thought(tools)
+
     try:
         text = tokenizer.apply_chat_template(
             messages,

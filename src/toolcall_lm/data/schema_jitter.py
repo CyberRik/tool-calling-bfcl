@@ -10,6 +10,8 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from .thought_injection import inject_thought_in_place
+
 
 def render_tools_json_schema(tools: list[dict]) -> str:
     """Render OpenAI-style tool specs as deterministic JSON text."""
@@ -101,6 +103,8 @@ def apply_schema_jitter_to_messages(
     """
     if not tools:
         return list(messages), None, "none"
+    tools = list(tools)
+    inject_thought_in_place(tools)
     if not use_python_signature:
         return list(messages), list(tools), "json_schema"
 
