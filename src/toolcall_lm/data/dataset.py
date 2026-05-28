@@ -24,6 +24,7 @@ never contribute to the loss.
 from __future__ import annotations
 
 import statistics
+import random
 from pathlib import Path
 from typing import Optional
 
@@ -32,6 +33,11 @@ from datasets import Dataset
 from ..utils.io import read_jsonl
 from ..utils.logging import get_logger
 from .masking import tokenize_conversation, truncate_to_max_length
+from .schema_jitter import (
+    analyze_schema_format_distribution,
+    apply_schema_jitter_to_messages,
+    is_negative_constraint_candidate,
+)
 from .splitter import split_train_val
 
 log = get_logger(__name__)
@@ -57,6 +63,7 @@ def build_datasets(
     max_val_examples: Optional[int] = None,
     chat_template: Optional[str] = None,
     response_only: bool = True,
+    schema_jitter_probability: float = 0.0,
 ) -> tuple[Dataset, Dataset]:
     """Return (train_ds, val_ds), each with input_ids / attention_mask / labels.
 
@@ -94,17 +101,36 @@ def build_datasets(
     # ToolACE-specific truncation tracking (populated when source_dataset=="toolace")
     toolace_total = 0
     toolace_reinjection_lost = 0
+    # Schema jitter + negative-constraint diagnostics
+    jitter_rng = random.Random(split_seed)
+    schema_format_counts: dict[str, int] = {"json_schema": 0, "python_signature": 0, "none": 0}
+    token_lengths_by_format: dict[str, list[int]] = {"json_schema": [], "python_signature": [], "none": []}
+    truncation_by_format: dict[str, int] = {"json_schema": 0, "python_signature": 0, "none": 0}
+    negative_constraint_candidates = 0
 
     for row in rows:
         messages = row["messages"]
         tools = row.get("tools") or None
 
+        # Candidate tagging for future anti-overcalling data (no training logic yet).
+        neg = is_negative_constraint_candidate(messages, tools)
+        if neg is not None:
+            negative_constraint_candidates += 1
+
+        use_py = bool(tools) and jitter_rng.random() < schema_jitter_probability
+        jittered_messages, jittered_tools, schema_fmt = apply_schema_jitter_to_messages(
+            messages,
+            tools,
+            use_python_signature=use_py,
+        )
+        schema_format_counts[schema_fmt] = schema_format_counts.get(schema_fmt, 0) + 1
+
         if response_only:
             try:
                 packed = tokenize_conversation(
-                    messages,
+                    jittered_messages,
                     tokenizer,
-                    tools=tools,
+                    tools=jittered_tools,
                     chat_template=chat_template,
                 )
             except Exception as e:
@@ -113,8 +139,8 @@ def build_datasets(
                 continue
         else:
             text = tokenizer.apply_chat_template(
-                messages,
-                tools=tools,
+                jittered_messages,
+                tools=jittered_tools,
                 tokenize=False,
                 add_generation_prompt=False,
             )
@@ -130,14 +156,15 @@ def build_datasets(
             }
 
         seq_len = len(packed["input_ids"])
+        token_lengths_by_format.setdefault(schema_fmt, []).append(seq_len)
 
         # Turn-aware truncation — never naive token-slice.
         if seq_len > max_seq_length:
             trimmed = truncate_to_max_length(
-                messages,
+                jittered_messages,
                 tokenizer,
                 max_seq_length,
-                tools=tools,
+                tools=jittered_tools,
                 chat_template=chat_template if response_only else None,
             )
             if trimmed is None:
@@ -146,18 +173,20 @@ def build_datasets(
                     "(original %d tokens, %d turns)",
                     max_seq_length,
                     seq_len,
-                    len(messages),
+                    len(jittered_messages),
                 )
                 skipped_overlong += 1
+                truncation_by_format[schema_fmt] = truncation_by_format.get(schema_fmt, 0) + 1
                 continue
 
-            n_dropped = len(messages) - len(trimmed)
+            n_dropped = len(jittered_messages) - len(trimmed)
             if n_dropped > 0:
                 n_truncated += 1
+                truncation_by_format[schema_fmt] = truncation_by_format.get(schema_fmt, 0) + 1
                 # Track whether ToolACE reinjection cycles survived truncation.
                 if row.get("source_dataset") == "toolace":
                     toolace_total += 1
-                    before = _count_reinjection_cycles(messages)
+                    before = _count_reinjection_cycles(jittered_messages)
                     after = _count_reinjection_cycles(trimmed)
                     if after < before:
                         toolace_reinjection_lost += 1
@@ -175,7 +204,7 @@ def build_datasets(
                     packed = tokenize_conversation(
                         trimmed,
                         tokenizer,
-                        tools=tools,
+                        tools=jittered_tools,
                         chat_template=chat_template,
                     )
                 except Exception as e:
@@ -187,7 +216,7 @@ def build_datasets(
             else:
                 text = tokenizer.apply_chat_template(
                     trimmed,
-                    tools=tools,
+                    tools=jittered_tools,
                     tokenize=False,
                     add_generation_prompt=False,
                 )
@@ -277,6 +306,19 @@ def build_datasets(
                 "Retrieval context may dominate GPU memory without contributing "
                 "to the training objective. Consider filtering or curriculum."
             )
+
+    analyze_schema_format_distribution(
+        schema_format_counts,
+        token_lengths_by_format,
+        truncation_by_format,
+        log,
+    )
+    log.info(
+        "Negative-constraint candidates tagged: %d/%d (%.1f%%)",
+        negative_constraint_candidates,
+        len(rows),
+        100.0 * negative_constraint_candidates / max(1, len(rows)),
+    )
 
     train_records, val_records = split_train_val(records, val_fraction, split_seed)
     log.info("Split: %d train / %d val", len(train_records), len(val_records))

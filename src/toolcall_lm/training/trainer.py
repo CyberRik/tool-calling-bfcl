@@ -96,6 +96,7 @@ def run_training(cfg: DotDict) -> Path:
         max_val_examples=cfg.data.get("max_val_examples"),
         chat_template=training_template,
         response_only=use_response_only,
+        schema_jitter_probability=cfg.data.get("schema_jitter_probability", 0.0),
     )
 
     _log_phase1_dataset_stats(processed_file, train_ds, val_ds)
