@@ -101,6 +101,23 @@ Likely the adapter isn't being loaded. Check:
 - The `final/` directory should contain `adapter_config.json` and
   `adapter_model.safetensors`.
 
+## "RuntimeError: size mismatch" when loading adapter
+
+This happens if the adapter was trained with a different vocabulary size than the
+base model you are currently loading. Common causes:
+
+1. **New special tokens.** If you added tokens (like a dedicated pad token)
+   during training, the model embeddings were resized. You must load the
+   tokenizer that includes these tokens *before* attaching the adapter so that
+   the model is resized to match.
+2. **Padding differences.** Training often pads the vocabulary to a multiple
+   of 64 for speed. If inference loads the base model without this padding,
+   the sizes won't match.
+
+**Fix:** Ensure your inference code passes the `tokenizer` to `load_model_with_adapter`.
+The `InferenceEngine` does this automatically. If you are using custom scripts,
+follow the pattern in `engine.py`.
+
 ## API server returns 500 with "Generation failed"
 
 Check the server logs — the underlying exception is logged with full

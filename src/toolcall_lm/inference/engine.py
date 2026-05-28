@@ -64,6 +64,7 @@ class InferenceEngine:
             device_map="auto",
             trust_remote_code=cfg.model.trust_remote_code,
             merge=cfg.inference.merge_adapter,
+            tokenizer=self.tokenizer,
         )
         self.model.eval()
 

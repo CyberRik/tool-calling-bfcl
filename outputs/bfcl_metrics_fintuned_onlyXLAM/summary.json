@@ -1,0 +1,37 @@
+{
+  "per_category": {
+    "simple_python": {
+      "file": "BFCL_V4_CSVs",
+      "accuracy": 0.9375
+    },
+    "parallel": {
+      "file": "BFCL_V4_CSVs",
+      "accuracy": 0.85
+    },
+    "multiple": {
+      "file": "BFCL_V4_CSVs",
+      "accuracy": 0.91
+    },
+    "parallel_multiple": {
+      "file": "BFCL_V4_CSVs",
+      "accuracy": 0.815
+    },
+    "irrelevance": {
+      "file": "BFCL_V4_CSVs",
+      "accuracy": 0.8583
+    },
+    "live_relevance": {
+      "file": "BFCL_V4_CSVs",
+      "accuracy": 0.9375
+    },
+    "live_simple": {
+      "file": "BFCL_V4_CSVs",
+      "accuracy": 0.8140000000000001
+    },
+    "live_multiple": {
+      "file": "BFCL_V4_CSVs",
+      "accuracy": 0.754
+    }
+  },
+  "average_accuracy": 0.8595375
+}
