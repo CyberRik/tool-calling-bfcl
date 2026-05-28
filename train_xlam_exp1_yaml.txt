@@ -1,0 +1,61 @@
+# =============================================================================
+# train_xlam_exp1.yaml — controlled xLAM-only finetune (Experiment 1)
+# =============================================================================
+# Research goal: first behavioral signal from canonical FC supervision on xLAM,
+# without ToolACE or synthetic stress data.
+#
+# Design choices (conservative, methodologically clean):
+#   - BF16 LoRA (no bitsandbytes dependency on ARM/GPU quirks)
+#   - LoRA r=16 / alpha=32 (standard for 8B adapter tuning)
+#   - lr=2e-4 with 3% cosine warmup (PEFT default band)
+#   - max_steps=800 (~22% of one epoch at effective batch 16) — enough steps
+#     for observable loss drop without full 3-epoch exhaustive training
+#   - eval + checkpoint every 200 steps
+#   - response_only masking unchanged (base.yaml)
+#   - packing=false (explicit pretokenized labels; no sequence packing)
+#
+# Prerequisites on the GPU host:
+#   1. Only data/train/raw/xlam.jsonl present (no toy.jsonl, no toolace.jsonl)
+#   2. python scripts/preprocess_data.py -c configs/base.yaml
+#   3. python scripts/audit_xlam_dataset.py --token-stats  (optional sanity)
+
+extends: train_lora_bf16.yaml
+
+run_name: xlam_exp1
+output_subdir: xlam_exp1
+
+train:
+  num_train_epochs: 1
+  max_steps: 800
+  per_device_train_batch_size: 2
+  per_device_eval_batch_size: 2
+  gradient_accumulation_steps: 8
+  learning_rate: 2.0e-4
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  optim: adamw_torch
+  bf16: true
+  fp16: false
+  gradient_checkpointing: true
+  max_grad_norm: 1.0
+
+  logging_steps: 10
+  eval_strategy: steps
+  eval_steps: 200
+  save_strategy: steps
+  save_steps: 200
+  save_total_limit: 4
+  load_best_model_at_end: true
+  metric_for_best_model: eval_loss
+  greater_is_better: false
+
+  report_to: ["none"]
+  seed: 42
+  dataloader_num_workers: 2
+  overfit_single_batch: false
+
+tracking:
+  use_wandb: false
+  project: toolcall_lm
+  tags: ["xlam-only", "exp1", "qwen3-8b", "controlled"]

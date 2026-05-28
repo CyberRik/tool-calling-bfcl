@@ -1,0 +1,105 @@
+# =============================================================================
+# base.yaml — shared settings imported by every other config via `extends:`
+# =============================================================================
+# Every other config file in this directory starts with:
+#     extends: base.yaml
+# and only overrides the keys it wants to change. This keeps the surface small
+# and changes auditable. See src/toolcall_lm/utils/config.py for the merge rule.
+
+seed: 42
+
+# ----- Paths -----
+# These resolve relative to the repo root unless absolute. They MUST match the
+# directories created by .env / your dataset setup.
+paths:
+  data_dir: ./data
+  output_dir: ./outputs
+  bfcl_data: ./data/bfcl
+  train_raw: ./data/train/raw
+  train_processed: ./data/train/processed
+  checkpoints: ./outputs/checkpoints
+  logs: ./outputs/logs
+
+# ----- Model -----
+model:
+  # HuggingFace identifier. Override via env BASE_MODEL or on the CLI.
+  name: Qwen/Qwen3-8B
+  # dtype for non-quantized loads: "bfloat16" on Blackwell, "float16" elsewhere.
+  dtype: bfloat16
+  # attn_implementation: "sdpa" works everywhere; "flash_attention_2" is faster
+  # if flash-attn is installed and compatible with your ARM build.
+  attn_implementation: sdpa
+  # Trust remote code is required for some chat templates (Qwen included).
+  trust_remote_code: true
+
+# ----- Tokenizer -----
+tokenizer:
+  # Padding side matters for SFT. "right" is correct for causal LM training
+  # because we mask out pad tokens in the loss; "left" is for generation.
+  padding_side_train: right
+  padding_side_infer: left
+  # Sequence length cap applied at tokenization. Longer examples are dropped
+  # (see data/dataset.py) rather than truncated, to avoid corrupting tool calls.
+  max_seq_length: 4096
+  # Reusing the existing but unused endoftext token as pad_token.
+  # This avoids resizing the vocabulary and keeps embeddings frozen.
+  # (Changed from "<|ft_pad|>" to save ~12GB VRAM during training)
+  pad_token: "<|endoftext|>"
+
+# ----- Loss masking -----
+
+
+
+masking:
+
+
+  # Train only assistant spans (tool-call JSON, refusals, clarifications).
+
+
+  # Uses explicit pretokenized labels, not TRL regex collators.
+
+
+  response_only: true
+
+
+
+# ----- Data -----
+data:
+  # Validation split fraction taken from the processed train set.
+  val_fraction: 0.05
+  # Drop examples whose tokenized length exceeds max_seq_length.
+  drop_overlong: true
+  # Shuffle seed for the train/val split.
+  split_seed: 1234
+
+# ----- ToolACE dataset (isolated staging area - does not affect training) -----
+# This block is read ONLY by scripts/download_toolace.py and scripts/inspect_toolace.py.
+# No training code reads it. Setting enabled: true here has NO effect on the
+# training pipeline - inclusion in training requires manually copying the file
+# to paths.train_raw. See docs/TOOLACE_INTEGRATION.md for the full workflow.
+#
+# Key difference from xLAM: ToolACE contains multi-turn trajectories with
+# tool-result reinjection. Audit trajectory depth and context-length distribution
+# with inspect_toolace.py BEFORE promoting to training.
+toolace:
+  # HuggingFace dataset identifier (Apache 2.0, public - no token required).
+  hf_dataset: "Team-ACE/ToolACE"
+  # Where download_toolace.py writes the raw JSONL cache.
+  # Deliberately separate from paths.train_raw and data/xlam/.
+  raw_cache: ./data/toolace/raw/toolace.jsonl
+  # Documentation-only flag. NOT wired to training or preprocessing.
+  enabled: false
+
+# ----- xLAM dataset (isolated staging area - does not affect training) -----
+# This block is read ONLY by scripts/download_xlam.py and scripts/inspect_xlam.py.
+# No training code reads it. Setting enabled: true here has NO effect on the
+# training pipeline - inclusion in training requires manually copying the file
+# to paths.train_raw. See docs/XLAM_INTEGRATION.md for the full workflow.
+xlam:
+  # HuggingFace dataset identifier.
+  hf_dataset: "Salesforce/xlam-function-calling-60k"
+  # Where download_xlam.py writes the raw JSONL cache.
+  # Deliberately separate from paths.train_raw to prevent accidental mixing.
+  raw_cache: ./data/xlam/raw/xlam-function-calling-60k.jsonl
+  # Documentation-only flag. See note above - this flag is NOT wired to anything.
+  enabled: false
