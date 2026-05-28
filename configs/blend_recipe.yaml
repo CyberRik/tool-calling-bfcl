@@ -18,18 +18,11 @@ output_file: "./data/train/raw/blended.jsonl"
 datasets:
   - name: "xLAM (Base FC)"
     path: "./data/xlam/raw/xlam-function-calling-60k.jsonl"
-    weight: 0.50  # Balanced baseline
+    weight: 0.60  # XLAM majority
 
   - name: "ToolACE (Intelligent)"
     path: "./data/toolace/raw/toolace.jsonl"
-    weight: 0.30
+    weight: 0.40
     strategy: "diversity" # Use intelligent scoring
 
-  - name: "Negative Constraints (Synthetic)"
-    path: "./data/train/raw/negative_constraints.jsonl"
-    weight: 0.20
 
-  # Example of using an exact count instead of a weight fraction:
-  # - name: "Toy Data"
-  #   path: "./data/train/raw_disabled/toy.jsonl"
-  #   count: 50
