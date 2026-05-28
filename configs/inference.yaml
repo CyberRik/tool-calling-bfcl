@@ -8,7 +8,8 @@ inference:
   # Path to the LoRA adapter directory. If null, runs the base model alone.
   # After training, point this at outputs/checkpoints/<run_name>/final
   # (or whichever checkpoint subdir you want).
-  adapter_path: null
+  adapter_path: outputs/checkpoints/xlam_exp1/final
+
 
   # Generation kwargs passed straight to model.generate().
   max_new_tokens: 512
