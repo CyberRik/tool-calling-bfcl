@@ -1,0 +1,78 @@
+# =============================================================================
+# train_phase1.yaml — Phase 1: xLAM + ToolACE Tier-1 (basic_reinjection)
+# =============================================================================
+# Parser-stability-first configuration. LoRA r=16/alpha=32, 1 epoch, lower LR
+# than the standard baseline to protect the xLAM FC prior while introducing
+# ToolACE continuation supervision.
+#
+# Run with:
+#   python scripts/train.py --config configs/train_phase1.yaml
+#
+# Prerequisites (must complete before launching):
+#   1. python scripts/analyze_toolace.py --min-tus 0.30 \
+#          --output data/toolace/analyzed/toolace_highvalue.jsonl
+#   2. python scripts/split_toolace.py \
+#          --input data/toolace/analyzed/toolace_highvalue.jsonl
+#   3. python -m toolcall_lm.training.build_phase1_dataset \
+#          --xlam-processed <xlam_processed.jsonl> \
+#          --toolace-train data/toolace/splits/toolace_train.jsonl
+#      (writes to data/train/processed/train.jsonl by default)
+#
+# After training, evaluate with:
+#   python scripts/run_phase1_bfcl_eval.py \
+#       --run-dir outputs/checkpoints/phase1_xlam_toolace_tier1
+# =============================================================================
+
+extends: train_lora_bf16.yaml
+
+run_name: phase1_xlam_toolace_tier1
+output_subdir: phase1_xlam_toolace_tier1
+
+# ---------- LoRA ----------
+# Keep r=16 / alpha=32 for parser stability. Do not increase rank for Phase 1 —
+# the goal is FC prior preservation, not maximum capacity.
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  bias: none
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+  task_type: CAUSAL_LM
+
+# ---------- Optimization ----------
+train:
+  num_train_epochs: 1          # single pass — avoid overfitting the small ToolACE subset
+  per_device_train_batch_size: 2
+  per_device_eval_batch_size: 2
+  gradient_accumulation_steps: 8   # effective batch = 16
+  learning_rate: 1.0e-4            # conservative for parser stability (vs 2e-4 baseline)
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.05               # ~5% warmup before peak LR
+  weight_decay: 0.0
+  optim: adamw_torch
+  bf16: true
+  fp16: false
+  gradient_checkpointing: true
+  max_grad_norm: 1.0
+
+  logging_steps: 10
+  eval_strategy: steps
+  eval_steps: 50                   # frequent eval to catch parser degradation early
+  save_strategy: steps
+  save_steps: 100                  # save often for BFCL checkpoint evaluation
+  save_total_limit: 5              # keep last 5 + final
+  load_best_model_at_end: false    # BFCL is the selection criterion, not eval_loss
+  metric_for_best_model: eval_loss
+  greater_is_better: false
+
+  report_to: ["none"]
+  seed: 42
+  dataloader_num_workers: 2
+  overfit_single_batch: false

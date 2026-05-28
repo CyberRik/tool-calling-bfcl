@@ -1,0 +1,43 @@
+{
+  "targets": {
+    "train": 10031,
+    "val": 557,
+    "test": 558
+  },
+  "actual_sizes": {
+    "train": 11146,
+    "val": 0,
+    "test": 0
+  },
+  "subset_type_distribution": {
+    "train": {
+      "unknown": 11146
+    },
+    "val": {},
+    "test": {}
+  },
+  "curriculum_tier_distribution": {
+    "train": {
+      "unknown": 11146
+    },
+    "val": {},
+    "test": {}
+  },
+  "tus_bins": {
+    "train": {
+      "low": 11146
+    },
+    "val": {},
+    "test": {}
+  },
+  "n_clusters": 8979,
+  "n_quarantine": 0,
+  "purity": {
+    "exact_hash_overlap": 0,
+    "fingerprint_overlap": 0,
+    "near_duplicate_role_overlap": 0,
+    "identical_param_schema_overlap": 0,
+    "bfcl_quarantine_in_eval": 0,
+    "leaks": []
+  }
+}

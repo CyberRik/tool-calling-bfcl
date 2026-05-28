@@ -31,7 +31,7 @@ from ..data.dataset import build_datasets
 from ..utils.config import DotDict, resolve_path
 from ..utils.logging import get_logger, setup_logging
 from ..utils.seed import set_seed
-from .callbacks import CleanLogCallback
+from .callbacks import CleanLogCallback, OverfitSanityCallback
 from .lora_config import build_bnb_config, build_lora_config
 from .tokenizer_setup import (
     extra_lora_modules_to_save,
@@ -98,10 +98,16 @@ def run_training(cfg: DotDict) -> Path:
         response_only=use_response_only,
     )
 
+    _log_phase1_dataset_stats(processed_file, train_ds, val_ds)
+
     if cfg.train.overfit_single_batch:
         train_ds = train_ds.select(range(1))
         val_ds = val_ds.select(range(min(1, len(val_ds))))
-        log.warning("OVERFIT MODE: training on 1 example to verify the loop")
+        log.warning(
+            "OVERFIT MODE: training on 1 example repeatedly to verify "
+            "masking, tokenization, and continuation supervision"
+        )
+        _log_overfit_example_stats(train_ds, processed_file)
 
     # ---- Model ----
     bnb_config = build_bnb_config(cfg.quantization)
@@ -137,13 +143,20 @@ def run_training(cfg: DotDict) -> Path:
     lora_config = build_lora_config(lora_cfg)
     model = get_peft_model(model, lora_config)
     model.print_trainable_parameters()
+    _log_trainable_params(model)
 
     # ---- TRL SFTConfig ----
+    # In overfit mode, cap max_steps at 20 so the loop terminates automatically.
+    max_steps = cfg.train.get("max_steps", -1)
+    if cfg.train.overfit_single_batch and max_steps <= 0:
+        max_steps = 20
+        log.info("OVERFIT MODE: capping max_steps=20 (override with train.max_steps)")
+
     sft_config = SFTConfig(
         output_dir=str(output_root),
         run_name=cfg.run_name,
         num_train_epochs=cfg.train.num_train_epochs,
-        max_steps=cfg.train.get("max_steps", -1),
+        max_steps=max_steps,
         per_device_train_batch_size=cfg.train.per_device_train_batch_size,
         per_device_eval_batch_size=cfg.train.per_device_eval_batch_size,
         gradient_accumulation_steps=cfg.train.gradient_accumulation_steps,
@@ -155,6 +168,10 @@ def run_training(cfg: DotDict) -> Path:
         bf16=cfg.train.bf16,
         fp16=cfg.train.fp16,
         gradient_checkpointing=cfg.train.gradient_checkpointing,
+        # use_reentrant=False is required for stability with PEFT + SDPA on
+        # PyTorch >= 2.0. The default (True) causes silent gradient errors
+        # with activation checkpointing when SDPA is the attention backend.
+        gradient_checkpointing_kwargs={"use_reentrant": False},
         max_grad_norm=cfg.train.max_grad_norm,
         logging_steps=cfg.train.logging_steps,
         eval_strategy=cfg.train.eval_strategy,
@@ -185,6 +202,10 @@ def run_training(cfg: DotDict) -> Path:
         padding=True,
     )
 
+    callbacks = [CleanLogCallback()]
+    if cfg.train.overfit_single_batch:
+        callbacks.append(OverfitSanityCallback())
+
     trainer = SFTTrainer(
         model=model,
         args=sft_config,
@@ -192,7 +213,7 @@ def run_training(cfg: DotDict) -> Path:
         eval_dataset=val_ds if len(val_ds) > 0 else None,
         processing_class=tokenizer,
         data_collator=data_collator,
-        callbacks=[CleanLogCallback()],
+        callbacks=callbacks,
     )
 
     log.info("Starting training (response_only=%s)", use_response_only)
@@ -205,6 +226,109 @@ def run_training(cfg: DotDict) -> Path:
     log.info("Saved final adapter to %s", final_dir)
 
     return final_dir
+
+
+def _log_phase1_dataset_stats(processed_file: Path, train_ds, val_ds) -> None:
+    """Log Phase 1 dataset composition at startup (xLAM / ToolACE counts, ESD)."""
+    xlam_count = 0
+    toolace_count = 0
+    esd_vals: list[float] = []
+
+    with open(processed_file, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except Exception:
+                continue
+            src = row.get("source_dataset", "unknown")
+            if src == "xlam":
+                xlam_count += 1
+            elif src == "toolace":
+                toolace_count += 1
+                tus = float(row.get("trajectory_utility_score") or 0.0)
+                # Approximate ESD from TUS (actual ESD tracked by build_phase1_dataset)
+                esd_vals.append(tus)
+
+    median_esd = sorted(esd_vals)[len(esd_vals) // 2] if esd_vals else 0.0
+    log.info("=" * 60)
+    log.info("PHASE 1 STARTUP — DATASET COMPOSITION")
+    log.info("  xLAM rows             : %d", xlam_count)
+    log.info("  ToolACE rows          : %d", toolace_count)
+    log.info("  Train examples        : %d", len(train_ds))
+    log.info("  Val examples          : %d", len(val_ds))
+    if toolace_count > 0:
+        log.info("  ToolACE TUS (proxy ESD) median : %.3f", median_esd)
+    if toolace_count == 0:
+        log.warning("STARTUP — No ToolACE rows in Phase 1 JSONL. "
+                    "Build the dataset with build_phase1_dataset.py first.")
+    log.info("=" * 60)
+
+
+def _log_trainable_params(model) -> None:
+    """Log trainable parameter count and percentage."""
+    trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    total = sum(p.numel() for p in model.parameters())
+    pct = 100.0 * trainable / max(1, total)
+    log.info("Trainable parameters: %d / %d (%.4f%%)", trainable, total, pct)
+    if pct > 5.0:
+        log.warning(
+            "Trainable parameter fraction %.2f%% is unusually high for LoRA. "
+            "Check that modules_to_save is not capturing too many layers.",
+            pct,
+        )
+
+
+def _log_overfit_example_stats(train_ds, processed_file: Path) -> None:
+    """Log properties of the single example used in overfit mode."""
+    # Assistant fraction from the pre-built tokenized example
+    labels = train_ds[0].get("labels", [])
+    if labels:
+        n_asst = sum(1 for lbl in labels if lbl != -100)
+        asst_frac = n_asst / len(labels)
+        log.info("OVERFIT EXAMPLE — total tokens: %d", len(labels))
+        log.info("OVERFIT EXAMPLE — assistant tokens: %d  (%.1f%%)", n_asst, 100 * asst_frac)
+        if asst_frac < 0.05:
+            log.warning(
+                "OVERFIT EXAMPLE — assistant fraction %.1f%% < 5%%. "
+                "The example is almost all context; loss may not converge well.",
+                100 * asst_frac,
+            )
+
+    # Reinjection cycles from the raw JSONL (first row = same example)
+    try:
+        with open(processed_file, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                row = json.loads(line)
+                messages = row.get("messages") or []
+                cycles = sum(
+                    1
+                    for i, m in enumerate(messages)
+                    if m.get("role") == "assistant"
+                    and i > 0
+                    and messages[i - 1].get("role") == "tool"
+                )
+                src = row.get("source_dataset", "unknown")
+                subset = row.get("subset_type", "unknown")
+                log.info(
+                    "OVERFIT EXAMPLE — source=%s  subset_type=%s  reinjection_cycles=%d",
+                    src, subset, cycles,
+                )
+                if cycles == 0:
+                    log.warning(
+                        "OVERFIT EXAMPLE — 0 reinjection cycles. "
+                        "For ToolACE Phase 1, prefer an example with at least 1 cycle. "
+                        "Re-order the Phase 1 JSONL to put ToolACE rows first, "
+                        "or set data.max_train_examples to slice from a ToolACE row."
+                    )
+                break
+    except Exception as exc:
+        log.warning("OVERFIT EXAMPLE — could not read raw row properties: %s", exc)
 
 
 def _persist_resolved_config(cfg: DotDict, output_dir: Path) -> None:

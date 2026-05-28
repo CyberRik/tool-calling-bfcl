@@ -37,6 +37,15 @@ from .splitter import split_train_val
 log = get_logger(__name__)
 
 
+def _count_reinjection_cycles(messages: list[dict]) -> int:
+    """Count (tool_turn → assistant_turn) consecutive pairs."""
+    count = 0
+    for i, m in enumerate(messages):
+        if m.get("role") == "assistant" and i > 0 and messages[i - 1].get("role") == "tool":
+            count += 1
+    return count
+
+
 def build_datasets(
     processed_path: Path,
     tokenizer,
@@ -82,6 +91,9 @@ def build_datasets(
     skipped_errors = 0
     n_truncated = 0
     asst_fractions: list[float] = []
+    # ToolACE-specific truncation tracking (populated when source_dataset=="toolace")
+    toolace_total = 0
+    toolace_reinjection_lost = 0
 
     for row in rows:
         messages = row["messages"]
@@ -142,6 +154,21 @@ def build_datasets(
             n_dropped = len(messages) - len(trimmed)
             if n_dropped > 0:
                 n_truncated += 1
+                # Track whether ToolACE reinjection cycles survived truncation.
+                if row.get("source_dataset") == "toolace":
+                    toolace_total += 1
+                    before = _count_reinjection_cycles(messages)
+                    after = _count_reinjection_cycles(trimmed)
+                    if after < before:
+                        toolace_reinjection_lost += 1
+                        log.warning(
+                            "ToolACE truncation lost reinjection cycles: %d→%d "
+                            "(subset_type=%s, tier=%s)",
+                            before,
+                            after,
+                            row.get("subset_type", "?"),
+                            row.get("curriculum_tier", "?"),
+                        )
 
             if response_only:
                 try:
@@ -214,6 +241,22 @@ def build_datasets(
         )
     if skipped_errors:
         log.warning("Dropped %d examples due to tokenization errors", skipped_errors)
+
+    # ToolACE truncation summary
+    if toolace_total > 0:
+        pct_lost = 100.0 * toolace_reinjection_lost / toolace_total
+        log.info(
+            "ToolACE truncation: %d rows truncated, %d lost reinjection cycles (%.1f%%)",
+            toolace_total,
+            toolace_reinjection_lost,
+            pct_lost,
+        )
+        if pct_lost > 10.0:
+            log.warning(
+                "%.1f%% of truncated ToolACE rows lost reinjection structure "
+                "(threshold: 10%%). Consider increasing max_seq_length for Phase 3.",
+                pct_lost,
+            )
 
     # Retrieval-pressure summary
     if asst_fractions:
