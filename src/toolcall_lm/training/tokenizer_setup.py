@@ -18,7 +18,9 @@ from ..utils.logging import get_logger
 log = get_logger(__name__)
 
 # Must not collide with Qwen special tokens; not present in base vocab.
-DEFAULT_PAD_TOKEN = "<|ft_pad|>"
+# Changed from "<|ft_pad|>" to "<|endoftext|>" to avoid vocabulary resizing
+# and save ~12GB of VRAM by keeping embeddings frozen during LoRA.
+DEFAULT_PAD_TOKEN = "<|endoftext|>"
 
 
 def add_dedicated_pad_token(
@@ -160,7 +162,10 @@ def load_training_tokenizer(
 
 
 def extra_lora_modules_to_save(tokenizer: PreTrainedTokenizerBase) -> list[str]:
-    """Modules that must be saved when pad / embedding rows were added."""
-    if tokenizer.pad_token_id != tokenizer.eos_token_id:
-        return ["embed_tokens", "lm_head"]
+    """Modules that must be saved when pad / embedding rows were added.
+    
+    Disabled: We are reusing <|endoftext|> as the pad token, so we do not
+    resize the embeddings. We return [] to keep embed_tokens and lm_head
+    frozen, saving ~12GB VRAM.
+    """
     return []

@@ -33,6 +33,11 @@ download:
 blend:
 	python scripts/blend_datasets.py --recipe configs/blend_recipe.yaml
 
+blend-intelligent:
+	python scripts/generate_synthetic_negatives.py --count 5000
+	python scripts/analyze_coverage.py --input ./data/xlam/raw/xlam-function-calling-60k.jsonl
+	python scripts/intelligent_blend.py --recipe configs/blend_recipe.yaml
+
 preprocess:
 	python scripts/preprocess_data.py --config configs/base.yaml
 
@@ -77,4 +82,4 @@ download-toolace:
 
 inspect-toolace:
 	python scripts/inspect_toolace.py
-.py
+

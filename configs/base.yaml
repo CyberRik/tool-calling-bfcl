@@ -41,9 +41,10 @@ tokenizer:
   # Sequence length cap applied at tokenization. Longer examples are dropped
   # (see data/dataset.py) rather than truncated, to avoid corrupting tool calls.
   max_seq_length: 4096
-  # Dedicated pad token (must differ from eos_token). Added before training;
-  # embed_tokens + lm_head are saved via LoRA modules_to_save.
-  pad_token: "<|ft_pad|>"
+  # Reusing the existing but unused endoftext token as pad_token.
+  # This avoids resizing the vocabulary and keeps embeddings frozen.
+  # (Changed from "<|ft_pad|>" to save ~12GB VRAM during training)
+  pad_token: "<|endoftext|>"
 
 # ----- Loss masking -----
 

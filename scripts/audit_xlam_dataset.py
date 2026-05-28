@@ -156,7 +156,7 @@ def _token_stats(cfg, proc_path: Path, sample: int) -> None:
         cfg.model.name,
         trust_remote_code=cfg.model.trust_remote_code,
         padding_side=cfg.tokenizer.padding_side_train,
-        pad_token=cfg.tokenizer.get("pad_token", "<|ft_pad|>"),
+        pad_token=cfg.tokenizer.get("pad_token", "<|endoftext|>"),
         use_training_template=True,
     )
     template = tokenizer.chat_template

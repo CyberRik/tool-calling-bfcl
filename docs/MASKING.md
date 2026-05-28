@@ -11,8 +11,8 @@ Separately, `pad_token` was set to `eos_token`. TRL/HF collators set `labels` to
 1. **Training chat template** with HuggingFace `{% generation %}` / `{% endgeneration %}` around assistant output (TRL `qwen3_training.jinja` when the base template lacks markers).
 2. **`return_assistant_tokens_mask=True`** when tokenizing (authoritative mask).
 3. **Explicit `labels`** with `-100` outside assistant spans, pretokenized in `dataset.py`.
-4. **Dedicated pad token** `<|ft_pad|>` (never aliases eos).
-5. **`resize_token_embeddings`** + LoRA `modules_to_save: [embed_tokens, lm_head]` for the new pad row.
+4. **Dedicated pad token** `<|endoftext|>` (reused existing token to prevent aliasing eos).
+5. **LoRA training** targets standard attention/MLP projections. Embeddings remain entirely frozen.
 6. **`SFTTrainer`** with `dataset_kwargs.skip_prepare_dataset=True` so TRL does not re-tokenize or overwrite labels.
 
 ### What is trained

@@ -15,7 +15,10 @@ checkpoints/
 wandb/
 *.log
 
+
+
 # Editors
 .vscode/
 .idea/
 .DS_Store
+*.safetensors

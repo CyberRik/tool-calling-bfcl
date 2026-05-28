@@ -27,23 +27,23 @@ data/custom/raw/custom.jsonl  ─┘                          ▼
 
    You can mix using fractions (`weight: 0.7`) or exact numbers (`count: 500`).
 
-   ```yaml
-   datasets:
-     - name: "xLAM (Base FC)"
-       path: "./data/xlam/raw/xlam-function-calling-60k.jsonl"
-       weight: 0.70  # Takes 70% of the dataset
+### Advanced Strategies
 
-     - name: "ToolACE (Multi-turn)"
-       path: "./data/toolace/raw/toolace.jsonl"
-       weight: 0.30  # Takes 30% of the dataset
-   ```
+- **Intelligent Diversity Sampling (`strategy: "diversity"`)**:
+  Instead of random picking, this strategy scores ToolACE examples against an xLAM "coverage report." It prioritizes:
+  - **Domain Novelty**: Tools from domains xLAM doesn't cover.
+  - **Structural Depth**: Conversations with more turns than average.
+  - **Resilience**: Examples containing error-recovery patterns.
+
+- **Negative Constraints (Chat Injection)**:
+  This teaches the model when *not* to call a tool. It takes regular chat data and injects irrelevant tool schemas. The model must learn to ignore the tools and continue the conversation normally.
 
 2. **Run the Blender**:
-   Run the following command in your terminal:
+   Run the following command in your terminal to execute the full intelligent pipeline (Synthetic Negatives -> Coverage Analysis -> Intelligent Mix):
+
    ```bash
-   make blend
+   make blend-intelligent
    ```
-   The script will randomly sample lines from each dataset, mix them together, perform a global shuffle, and output a single file: `data/train/raw/blended.jsonl`. 
    
    *(Note: By default, `clear_output_dir: true` is set in the config, meaning any old `.jsonl` files residing in `data/train/raw` will be deleted so you don't accidentally train on duplicates.)*
 
@@ -52,12 +52,11 @@ data/custom/raw/custom.jsonl  ─┘                          ▼
    ```bash
    make preprocess
    ```
-   The preprocessor will scan `blended.jsonl`, realize that some rows look like xLAM and some look like ToolACE, dispatch them to the correct schema converters (`_convert_xlam` / `_convert_toolace`), and output a unified, ready-to-train file at `data/train/processed/train.jsonl`.
 
 ## Running the Full Pipeline
 
-If you tweak your mixture and want to recreate the training dataset from scratch, simply run:
+If you want to recreate the training dataset from scratch using the intelligent mix:
 
 ```bash
-make blend && make preprocess
+make blend-intelligent && make preprocess
 ```

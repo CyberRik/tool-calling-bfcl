@@ -12,7 +12,7 @@ eval:
 
   # Override on the remote host, e.g.:
   #   export TOOLCALL_LM_ADAPTER=outputs/checkpoints/xlam_exp1/final
-  adapter_path: null
+  adapter_path: outputs/checkpoints/xlam_exp1/final
 
   backend: local
 
@@ -20,10 +20,16 @@ eval:
     - simple_python
     - parallel
     - multiple
+    - parallel_multiple
     - irrelevance
-    - multi_turn_base
-    - multi_turn_miss_param
-    - multi_turn_long_context
+    - live_relevance
+    - live_simple
+    - live_multiple
+    # - all
+    # - multi_turn_base
+    # - multi_turn_miss_func
+    # - multi_turn_miss_param
+    # - multi_turn_long_context
 
   temperature: 0
   max_tokens: 512

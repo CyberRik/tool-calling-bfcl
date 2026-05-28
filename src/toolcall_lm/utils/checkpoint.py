@@ -42,6 +42,7 @@ def load_model_with_adapter(
     device_map: str = "auto",
     trust_remote_code: bool = True,
     merge: bool = False,
+    tokenizer=None,
 ):
     """Load base model and (optionally) attach a LoRA adapter.
 
@@ -54,6 +55,10 @@ def load_model_with_adapter(
         merge: if True, merge LoRA weights into the base model and discard
             the adapter graph. Faster at inference, costs more memory at
             load time and prevents further LoRA training.
+        tokenizer: if provided, resize the model embeddings to match the
+            tokenizer's vocabulary size (padded to a multiple of 64).
+            This is required if the adapter was trained with added tokens
+            and used `modules_to_save` for embeddings.
     """
     import torch
 
@@ -70,6 +75,11 @@ def load_model_with_adapter(
     )
 
     if adapter_path is not None:
+        if tokenizer is not None:
+            # Match the training-time resize (multiple of 64).
+            log.info("Resizing model embeddings to match tokenizer (%d tokens)", len(tokenizer))
+            model.resize_token_embeddings(len(tokenizer), pad_to_multiple_of=64)
+
         log.info("Attaching adapter from: %s", adapter_path)
         model = PeftModel.from_pretrained(model, str(adapter_path))
         if merge:
@@ -112,14 +122,15 @@ def merge_and_save_full(
     Use this when you want to deploy the model to vLLM or any runtime that
     doesn't speak PEFT. Output directory will be ~16 GB for Qwen3-8B.
     """
+    tokenizer = load_tokenizer(base_model_name, adapter_path)
     model = load_model_with_adapter(
         base_model_name=base_model_name,
         adapter_path=adapter_path,
         torch_dtype=torch_dtype,
         device_map="cpu",            # do the merge on CPU to save GPU memory
         merge=True,
+        tokenizer=tokenizer,
     )
-    tokenizer = load_tokenizer(base_model_name, adapter_path)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     model.save_pretrained(output_dir, safe_serialization=True)
