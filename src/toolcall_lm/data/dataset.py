@@ -38,7 +38,7 @@ from .schema_jitter import (
     apply_schema_jitter_to_messages,
     is_negative_constraint_candidate,
 )
-from .thought_injection import inject_thought_in_place
+from .thought_injection import clone_and_inject_thought
 from .splitter import split_train_val
 
 log = get_logger(__name__)
@@ -84,166 +84,6 @@ def _apply_schema_dropout(tools: list[dict] | None, rng: random.Random, prob: fl
             if param_name not in required_set:
                 param_schema.pop("description", None)
     return dropped
-
-
-def _tokenize_single_row(
-    row: dict,
-    tokenizer,
-    jitter_rng: random.Random,
-    schema_jitter_probability: float,
-    chat_template: str | None,
-    response_only: bool,
-    max_seq_length: int,
-    schema_format_counts,
-    token_lengths_by_format,
-    truncation_by_format,
-    toolace_total,
-    toolace_reinjection_lost,
-) -> dict | None:
-    """Tokenize one pre-split row (already split into train or val).
-
-    Returns a packed record dict or None (if skipped). Also mutates the
-    diagnostic counters passed in.
-    """
-    messages = row["messages"]
-    tools = row.get("tools") or None
-
-    use_py = bool(tools) and jitter_rng.random() < schema_jitter_probability
-    jittered_messages, jittered_tools, schema_fmt = apply_schema_jitter_to_messages(
-        messages,
-        tools,
-        use_python_signature=use_py,
-    )
-    schema_format_counts[schema_fmt] = schema_format_counts.get(schema_fmt, 0) + 1
-
-    if response_only:
-        try:
-            packed = tokenize_conversation(
-                jittered_messages,
-                tokenizer,
-                tools=jittered_tools,
-                chat_template=chat_template,
-            )
-        except Exception as e:
-            log.warning("Skipping example: tokenization failed: %s", e)
-            return None
-    else:
-        text = tokenizer.apply_chat_template(
-            jittered_messages,
-            tools=jittered_tools,
-            tokenize=False,
-            add_generation_prompt=False,
-        )
-        encoded = tokenizer(text, add_special_tokens=False)
-        iids: list[int] = list(encoded["input_ids"])
-        packed = {
-            "input_ids": iids,
-            "attention_mask": list(
-                encoded.get("attention_mask") or ([1] * len(iids))
-            ),
-            "labels": list(iids),
-            "assistant_mask": [1] * len(iids),
-        }
-
-    seq_len = len(packed["input_ids"])
-    token_lengths_by_format.setdefault(schema_fmt, []).append(seq_len)
-
-    # Turn-aware truncation — never naive token-slice.
-    if seq_len > max_seq_length:
-        trimmed = truncate_to_max_length(
-            jittered_messages,
-            tokenizer,
-            max_seq_length,
-            tools=jittered_tools,
-            chat_template=chat_template if response_only else None,
-        )
-        if trimmed is None:
-            log.warning(
-                "Dropping example: cannot shorten to %d tokens "
-                "(original %d tokens, %d turns)",
-                max_seq_length,
-                seq_len,
-                len(jittered_messages),
-            )
-            truncated = truncation_by_format.get(schema_fmt, 0) + 1
-            truncation_by_format[schema_fmt] = truncated
-            return None
-
-        n_dropped = len(jittered_messages) - len(trimmed)
-        truncated = truncation_by_format.get(schema_fmt, 0) + 1
-        truncation_by_format[schema_fmt] = truncated
-        if n_dropped > 0:
-            # Track whether ToolACE reinjection cycles survived truncation.
-            if row.get("source_dataset") == "toolace":
-                toolace_total[0] += 1
-                before = _count_reinjection_cycles(jittered_messages)
-                after = _count_reinjection_cycles(trimmed)
-                if after < before:
-                    toolace_reinjection_lost[0] += 1
-                    log.warning(
-                        "ToolACE truncation lost reinjection cycles: %d→%d "
-                        "(subset_type=%s, tier=%s)",
-                        before,
-                        after,
-                        row.get("subset_type", "?"),
-                        row.get("curriculum_tier", "?"),
-                    )
-
-        if response_only:
-            try:
-                packed = tokenize_conversation(
-                    trimmed,
-                    tokenizer,
-                    tools=jittered_tools,
-                    chat_template=chat_template,
-                )
-            except Exception as e:
-                log.warning(
-                    "Skipping: re-tokenization after truncation failed: %s", e
-                )
-                return None
-        else:
-            text = tokenizer.apply_chat_template(
-                trimmed,
-                tools=jittered_tools,
-                tokenize=False,
-                add_generation_prompt=False,
-            )
-            encoded = tokenizer(text, add_special_tokens=False)
-            iids = list(encoded["input_ids"])
-            packed = {
-                "input_ids": iids,
-                "attention_mask": list(
-                    encoded.get("attention_mask") or ([1] * len(iids))
-                ),
-                "labels": list(iids),
-                "assistant_mask": [1] * len(iids),
-            }
-
-        if len(packed["input_ids"]) > max_seq_length:
-            log.error(
-                "Turn-aware truncation produced oversized sequence "
-                "(%d > %d); dropping",
-                len(packed["input_ids"]),
-                max_seq_length,
-            )
-            return None
-
-    # Track assistant fraction for retrieval-pressure analysis.
-    asst_frac = None
-    if "assistant_mask" in packed:
-        total = len(packed["assistant_mask"])
-        n_asst = sum(packed["assistant_mask"])
-        if total > 0:
-            asst_frac = n_asst / total
-
-    return {
-        "input_ids": packed["input_ids"],
-        "attention_mask": packed["attention_mask"],
-        "labels": packed["labels"],
-        "_assistant_fraction": asst_frac,
-        "_n_truncated": 1 if len(packed["input_ids"]) < seq_len else 0,
-    }
 
 
 def build_datasets(
@@ -292,17 +132,8 @@ def build_datasets(
     rows = list(read_jsonl(processed_path))
     log.info("Loaded %d processed examples", len(rows))
 
-    # --- Split first so we can apply dropout only to train rows. ---
-    # We split the *raw* rows (not packed records) so that schema dropout
-    # applies per-sample independently rather than biasing one side.
-    train_rows, val_rows = split_train_val(rows, 0.0, split_seed)
-    # split_train_val with val_fraction=0 returns everything to train.
-    # Now re-split with actual val_fraction on separate rng instances.
-    train_rows_for_val, _ = split_train_val(rows, 0.0, split_seed)
-    all_rows_for_split = rows
-    train_rows_actual, val_rows_actual = split_train_val(
-        all_rows_for_split, val_fraction, split_seed
-    )
+    # Split raw rows so schema dropout applies only to train rows.
+    train_rows_actual, val_rows_actual = split_train_val(rows, val_fraction, split_seed)
 
     if max_train_examples is not None:
         train_rows_actual = train_rows_actual[:max_train_examples]
@@ -494,17 +325,20 @@ def build_datasets(
         })
 
     # --- Tokenize val rows (no dropout, no schema jitter RNG consumption) ---
+    # _thought is injected to match the train distribution so val_loss is
+    # computed on the same schema format the model was trained on.
     val_records = []
     for row in val_rows_actual:
         messages = row["messages"]
         tools = row.get("tools") or None
+        val_tools = clone_and_inject_thought(tools) if tools else None
 
         if response_only:
             try:
                 packed = tokenize_conversation(
                     messages,
                     tokenizer,
-                    tools=tools,
+                    tools=val_tools,
                     chat_template=chat_template,
                 )
             except Exception as e:
@@ -513,7 +347,7 @@ def build_datasets(
         else:
             text = tokenizer.apply_chat_template(
                 messages,
-                tools=tools,
+                tools=val_tools,
                 tokenize=False,
                 add_generation_prompt=False,
             )

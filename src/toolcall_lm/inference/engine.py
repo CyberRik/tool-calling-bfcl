@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import threading
 from dataclasses import dataclass
-from typing import Iterator
+from typing import Any, Iterator
 
 import torch
 from transformers import TextIteratorStreamer
@@ -30,7 +30,7 @@ log = get_logger(__name__)
 
 # Cache compiled FSM logit processors keyed by (tool_schema_hash, seed).
 # Avoids recompiling the same schema on every call.
-_fsm_cache: dict[tuple[str, int], tuple] = {}
+_fsm_cache: dict[tuple[str, int], Any] = {}
 
 
 @dataclass
@@ -87,7 +87,6 @@ class InferenceEngine:
             self.tokenizer, messages, tools=tools, add_generation_prompt=True
         )
         inputs = self.tokenizer(prompt, return_tensors="pt").to(self.model.device)
-        gen_kwargs = self._gen_kwargs(max_new_tokens, temperature)
 
         with self._gen_lock:
             gen_kwargs = self._gen_kwargs(max_new_tokens, temperature, tools=tools)
@@ -159,7 +158,7 @@ class InferenceEngine:
             self.tokenizer, skip_prompt=True, skip_special_tokens=True
         )
         gen_kwargs = {
-            **self._gen_kwargs(max_new_tokens, temperature),
+            **self._gen_kwargs(max_new_tokens, temperature, tools=tools),
             "streamer": streamer,
             **inputs,
         }
@@ -210,26 +209,25 @@ class InferenceEngine:
     def _get_constrained_logits_processor(self, tools):
         """Build or retrieve a cached logits processor for schema-constrained decoding.
 
-        Compiles the provided tool schemas into a regex-based FSM using outlines.
-        The resulting processor forces every generated token to remain in a valid
-        state for the overall JSON output format:
+        Uses outlines.processors.JSONLogitsProcessor to constrain every generated
+        token to a valid state for the JSON output format:
 
             {"name": "<tool_name>", "arguments": {...}}
 
         Returns None if outlines is unavailable or compilation fails, so the
-        call falls back to unconstrained generation.
+        call falls back to unconstrained generation. Failed compilations are
+        cached so subsequent calls don't retry indefinitely.
         """
         schema_key = str(hash(json.dumps(tools, sort_keys=True, default=str)))
-        seed = self.cfg.get("seed", 42)
-        cache_key = (schema_key, seed)
+        cache_key = (schema_key, self.cfg.get("seed", 42))
 
-        processor = _fsm_cache.get(cache_key)
-        if processor is not None:
-            return processor
+        # Distinguish "not cached" (key absent) from "cached failure" (key → None).
+        if cache_key in _fsm_cache:
+            return _fsm_cache[cache_key]
 
         try:
-            from outlines import fsm
-            from outlines.processors import RegexLogitsProcessor
+            import outlines
+            from outlines.processors import JSONLogitsProcessor
         except ImportError:
             log.warning(
                 "use_constrained_decoding is true but the 'outlines' package is "
@@ -240,14 +238,10 @@ class InferenceEngine:
             return None
 
         try:
-            # Build a JSON schema that describes valid tool-call output.
-            # We constrain: name must be one of the registered tool names,
-            # arguments must be a JSON object (any keys allowed).
-            tool_names = []
-            for tool in tools:
-                fn = tool.get("function") or tool
-                tool_names.append(fn.get("name", ""))
-
+            tool_names = [
+                (tool.get("function") or tool).get("name", "")
+                for tool in tools
+            ]
             combined_schema = {
                 "type": "object",
                 "properties": {
@@ -257,18 +251,15 @@ class InferenceEngine:
                 "required": ["name", "arguments"],
                 "additionalProperties": False,
             }
-
-            # Use outlines to build an FSM from the JSON schema
-            json_fsm = fsm.from_json(combined_schema)
-
-            # Derive the regex representation from the FSM
-            from outlines.fsm.regex import fsm_to_regex
-            pattern, _ = fsm_to_regex(json_fsm, None)
-
-            processor = RegexLogitsProcessor(pattern=pattern, tokenizer=self.tokenizer)
+            # outlines requires its own tokenizer wrapper around the HF tokenizer.
+            outlines_tokenizer = outlines.models.TransformerTokenizer(self.tokenizer)
+            processor = JSONLogitsProcessor(
+                schema=json.dumps(combined_schema),
+                tokenizer=outlines_tokenizer,
+                whitespace_pattern=r" ?",
+            )
             _fsm_cache[cache_key] = processor
-
-        except (ImportError, AttributeError, Exception) as e:
+        except Exception as e:
             log.warning(
                 "Constrained decoding compilation failed (%s); falling back to "
                 "unconstrained generation.",
