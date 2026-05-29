@@ -33,7 +33,7 @@ Inside each assistant turn (generation block):
 ## Verification
 
 - `tests/test_masking.py` — property tests on representative conversations
-- `scripts/investigate_qwen3_masking.py` — token-level span audit (run with `PYTHONUTF8=1`)
+- `scripts/investigate_qwen3_masking.py` — token-level span audit (Windows UTF-8 bootstrap applied automatically)
 
 Boundary-diff masking (prefix with `add_generation_prompt=True`) is implemented as a **reference** in `build_boundary_assistant_mask`. It can disagree with generation markers by 1-2 tokens at `<|im_start|>assistant` headers; **generation markers win**.
 

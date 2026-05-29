@@ -8,10 +8,17 @@ Run me FIRST. I print:
   - whether flash-attn imports
 
 Exit code is 0 if the essentials are in place, 1 otherwise.
+
+Usage
+-----
+  python scripts/verify_env.py                    # baseline check
+  python scripts/verify_env.py --quant-mode nf4   # also require bitsandbytes + CUDA
+  python scripts/verify_env.py --quant-mode int8  # same
 """
 
 from __future__ import annotations
 
+import argparse
 import importlib
 import os
 import sys
@@ -23,6 +30,21 @@ console = Console()
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Verify training environment.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "--quant-mode",
+        choices=["none", "nf4", "int8"],
+        default="none",
+        metavar="MODE",
+        help="Quantization mode (none/nf4/int8). When not 'none', bitsandbytes "
+             "and CUDA are required and failures are fatal.",
+    )
+    args = parser.parse_args()
+    require_qlora = args.quant_mode != "none"
+
     table = Table(title="Environment Verification")
     table.add_column("Component")
     table.add_column("Status")
@@ -32,6 +54,7 @@ def main() -> int:
     ok &= _row(table, "python>=3.11", sys.version_info >= (3, 11),
                f"running {sys.version.split()[0]}")
 
+    cuda_ok = False
     try:
         import torch
         cuda_ok = torch.cuda.is_available()
@@ -48,9 +71,21 @@ def main() -> int:
                 "fastapi", "pydantic"):
         ok &= _check_pkg(table, pkg, required=True)
 
-    # Optional but useful
-    for pkg in ("bitsandbytes", "wandb"):
-        _check_pkg(table, pkg, required=False)
+    # bitsandbytes: required when quantization is active, otherwise informational.
+    bnb_ok = _check_bnb(table, required=require_qlora)
+    if require_qlora:
+        ok &= bnb_ok
+        if not cuda_ok:
+            _row(
+                table,
+                f"CUDA required for --quant-mode {args.quant_mode}",
+                False,
+                "no CUDA device found — QLoRA needs a CUDA GPU",
+            )
+            ok = False
+
+    # wandb: always optional
+    _check_pkg(table, "wandb", required=False)
 
     # flash-attn is special: it imports cleanly but only on CUDA.
     try:
@@ -73,6 +108,30 @@ def main() -> int:
         return 1
     console.print("[bold green]Environment looks good.[/bold green]")
     return 0
+
+
+def _check_bnb(table: Table, required: bool) -> bool:
+    """Explicit bitsandbytes check with CUDA-binding smoke test."""
+    try:
+        import bitsandbytes as bnb
+        version = getattr(bnb, "__version__", "?")
+        # Smoke-test the CUDA binding: importing the functional module triggers
+        # the CUDA shared-library load; if it fails here it will fail at training.
+        try:
+            import bitsandbytes.functional  # noqa: F401
+            _row(table, "bitsandbytes", True, f"{version}")
+            return True
+        except Exception as e:
+            _row(
+                table,
+                "bitsandbytes",
+                not required,
+                f"{version} (CUDA binding failed: {e})",
+            )
+            return not required
+    except ImportError as e:
+        _row(table, "bitsandbytes", not required, f"not installed: {e}")
+        return not required
 
 
 def _check_pkg(table: Table, name: str, required: bool, import_name: str | None = None) -> bool:

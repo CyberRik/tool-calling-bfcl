@@ -51,6 +51,7 @@ def run_training(cfg: DotDict) -> Path:
     setup_logging(log_file=output_root / "training.log")
     set_seed(cfg.seed)
     _persist_resolved_config(cfg, output_root)
+    _log_training_mode(cfg)
 
     masking_cfg = cfg.get("masking", DotDict({}))
     use_response_only = masking_cfg.get("response_only", True)
@@ -331,6 +332,35 @@ def _log_overfit_example_stats(train_ds, processed_file: Path) -> None:
                 break
     except Exception as exc:
         log.warning("OVERFIT EXAMPLE — could not read raw row properties: %s", exc)
+
+
+def _log_training_mode(cfg: DotDict) -> None:
+    """Emit a mode banner before model loading so it is the first thing in the log."""
+    quant_cfg = cfg.get("quantization", DotDict({}))
+    mode = quant_cfg.get("mode", "none")
+    train_cfg = cfg.train
+
+    if mode == "none":
+        label = "LoRA (BF16)"
+        compute_dtype = "bfloat16" if train_cfg.get("bf16", False) else "float16"
+    elif mode == "nf4":
+        label = "QLoRA (NF4)"
+        compute_dtype = quant_cfg.get("compute_dtype", "bfloat16")
+    elif mode == "int8":
+        label = "QLoRA (INT8)"
+        compute_dtype = "float16"
+    else:
+        label = f"Unknown ({mode})"
+        compute_dtype = "unknown"
+
+    log.info("=" * 60)
+    log.info("TRAINING MODE : %s", label)
+    log.info("  quantization  : %s", mode)
+    log.info("  compute dtype : %s", compute_dtype)
+    log.info("  optimizer     : %s", train_cfg.get("optim", "(default)"))
+    log.info("  grad ckpt     : %s", train_cfg.get("gradient_checkpointing", False))
+    log.info("  run name      : %s", cfg.get("run_name", "(unset)"))
+    log.info("=" * 60)
 
 
 def _persist_resolved_config(cfg: DotDict, output_dir: Path) -> None:

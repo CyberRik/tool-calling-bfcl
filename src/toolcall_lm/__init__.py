@@ -16,4 +16,10 @@ to one stage of the pipeline:
 Read the sub-package README in docs/ARCHITECTURE.md for the data flow.
 """
 
+from .utils.utf8_bootstrap import apply_windows_utf8_compat
+
+# TRL imports chat_template_utils (eager Jinja reads) when SFTTrainer loads.
+# Patch Path.read_text on Windows before any submodule can pull in trl.
+apply_windows_utf8_compat()
+
 __version__ = "0.1.0"

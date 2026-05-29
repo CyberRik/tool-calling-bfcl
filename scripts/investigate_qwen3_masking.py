@@ -7,15 +7,15 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
-# UTF-8 on Windows (TRL chat template files contain non-ASCII)
-os.environ.setdefault("PYTHONUTF8", "1")
-
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
+
+from toolcall_lm.utils.utf8_bootstrap import apply_windows_utf8_compat  # noqa: E402
+
+apply_windows_utf8_compat()
 
 from toolcall_lm.data.masking_examples import (  # noqa: E402
     EXAMPLE_ASSISTANT_REFUSAL,

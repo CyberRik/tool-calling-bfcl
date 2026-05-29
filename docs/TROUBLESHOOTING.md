@@ -47,6 +47,33 @@ python -m bitsandbytes
 
 If it prints "PyTorch settings found: ... CUDA SETUP: ... binary found" you're good.
 
+## Windows: TRL `UnicodeDecodeError` (cp1252 / charmap)
+
+TRL 1.4.x reads bundled ``.jinja`` chat templates at import time with
+``Path.read_text()`` and no ``encoding=``. On Windows the default locale
+encoding is often cp1252, which fails on UTF-8 characters in templates such as
+``deepseekv3.jinja``.
+
+**In this repo:** importing ``toolcall_lm`` patches ``Path.read_text`` to
+default to UTF-8 on Windows before TRL loads. Training via
+``python scripts/train.py`` is covered automatically.
+
+**Bare ``import trl``** (no ToolCallLM import) still needs one of:
+
+```powershell
+$env:PYTHONUTF8 = "1"
+python -c "from trl import SFTTrainer; print('OK')"
+```
+
+or:
+
+```powershell
+python -X utf8 -c "from trl import SFTTrainer; print('OK')"
+```
+
+``PYTHONUTF8`` must be set **before** starting Python (``.env`` via
+``load_dotenv()`` is too late for the same process).
+
 ## flash-attn
 
 Optional. If the import fails or the build doesn't work on ARM, leave

@@ -1,0 +1,40 @@
+# =============================================================================
+# train_qlora_dry_run.yaml — QLoRA smoke test (10 steps, 1 GPU, ~5 min)
+# =============================================================================
+# Purpose: validate the full QLoRA path without launching a real training run.
+#
+# Validates in order:
+#   1. Base model loads under 4-bit NF4 quantization
+#   2. prepare_model_for_kbit_training() completes without error
+#   3. LoRA adapters attach and at least one optimizer step completes
+#   4. Adapter checkpoint is written to outputs/qlora_dry_run/final/
+#
+# Usage:
+#   python scripts/train.py --config configs/train_qlora_dry_run.yaml
+#
+# Requirements: same as train_qlora.yaml — bitsandbytes and a CUDA GPU.
+# Preflight check:
+#   python scripts/verify_env.py --quant-mode nf4
+
+extends: train_qlora.yaml
+
+run_name: qlora_dry_run
+output_subdir: qlora_dry_run
+
+data:
+  max_train_examples: 32
+  max_val_examples: 8
+  val_fraction: 0.1
+  drop_overlong: true
+
+train:
+  max_steps: 10                          # hard cap; completes in < 5 min
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 1
+  gradient_accumulation_steps: 1
+  gradient_checkpointing: true           # keep on to exercise the QLoRA path
+  load_best_model_at_end: false          # must be false when save_strategy=no
+  save_strategy: "no"
+  eval_strategy: "no"
+  logging_steps: 1
+  warmup_ratio: 0.0

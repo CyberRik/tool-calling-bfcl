@@ -1,0 +1,37 @@
+# =============================================================================
+# train_lora.yaml — BF16 LoRA recipe: full-precision base + LoRA adapters
+# =============================================================================
+# Recommended starting point on DGX Spark. No bitsandbytes dependency — works
+# even when 4-bit quantization is unavailable on ARM builds.
+# Estimated VRAM: ~22 GB peak for Qwen3-8B (BF16 weights + LoRA adapters).
+# Fits comfortably in DGX Spark's 128 GB unified memory.
+#
+# Path-specific settings (vs train_qlora.yaml):
+#   - quantization.mode: none      (full BF16 weights)
+#   - optim: adamw_torch           (standard AdamW; no paging needed)
+#   - max_grad_norm: 1.0           (standard clip for BF16)
+#   - effective batch: 16          (batch=2, accum=8)
+#   - load_best_model_at_end: true (reload is fast at BF16)
+# =============================================================================
+
+extends: train_common.yaml
+
+run_name: lora_baseline
+output_subdir: lora_baseline
+
+# Explicit: BF16 path uses no quantization.
+quantization:
+  mode: none
+
+# ---------- BF16-specific optimization ----------
+train:
+  per_device_train_batch_size: 2
+  per_device_eval_batch_size: 2
+  gradient_accumulation_steps: 8     # effective batch = 16
+  learning_rate: 2.0e-4
+  optim: adamw_torch
+  max_grad_norm: 1.0
+  load_best_model_at_end: true       # BF16 reload is fast and cheap
+
+tracking:
+  tags: ["lora", "bf16", "qwen3-8b"]
