@@ -18,7 +18,13 @@ def render_tools_json_schema(tools: list[dict]) -> str:
     return json.dumps(tools or [], ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
-def _json_type_to_py(t: str | None) -> str:
+def _json_type_to_py(t: str | list[str] | None) -> str:
+    if isinstance(t, list):
+        if not t:
+            return "Any"
+        mapped = [_json_type_to_py(sub_t) for sub_t in t]
+        return " | ".join(mapped)
+
     t = (t or "Any").lower()
     mapping = {
         "string": "str",
