@@ -8,6 +8,7 @@ venv/
 # tests/
 
 # Local data and outputs
+node_modules/
 .env
 .hf_cache/
 data/train/processed/train.jsonl
