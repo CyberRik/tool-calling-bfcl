@@ -1,0 +1,11 @@
+extends: eval_blended_exp2.yaml
+
+eval:
+  bfcl_model_name: "Qwen/Qwen3-8B"
+  adapter_path: outputs/checkpoints/bfcl_format_validation/final
+  categories:
+    - multi_turn_base
+    - multi_turn_miss_func
+  results_subdir: bfcl_results_bfcl_format_validation
+  metrics_subdir: bfcl_metrics_bfcl_format_validation
+  run_failure_analysis: false
