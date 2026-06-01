@@ -54,13 +54,13 @@ train:
   weight_decay: 0.0
   bf16: true
   fp16: false
-  gradient_checkpointing: true
+  gradient_checkpointing: false
 
   # Logging
   logging_steps: 10
-  report_to: ["none"]        # set ["wandb"] to enable W&B
+  report_to: ["wandb"]        # set ["wandb"] to enable W&B
   seed: 42
-  dataloader_num_workers: 2
+  dataloader_num_workers: 8
   overfit_single_batch: false
 
   # Eval + checkpoint cadence
@@ -79,6 +79,6 @@ train:
 
 # ---------- Tracking ----------
 tracking:
-  use_wandb: false
+  use_wandb: true
   project: toolcall_lm
-  tags: []
+  tags: ["run3", "bracket-format", "flash-attention"]

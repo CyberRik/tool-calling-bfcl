@@ -8,5 +8,5 @@ eval:
   adapter_path: null
 
   # Distinct output folders so you don't overwrite other runs
-  results_subdir: bfcl_results_blended_exp2_single
-  metrics_subdir: bfcl_metrics_blended_exp2_single
+  results_subdir: bfcl_results_blended_exp2_all
+  metrics_subdir: bfcl_metrics_blended_exp2_all

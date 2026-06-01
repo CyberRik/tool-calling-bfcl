@@ -15,8 +15,8 @@
 #
 # Prerequisites on the GPU host:
 #   1. Execute Phase 0: git checkout feature/architectural-toolcall-upgrades
-#   2. python scripts/intelligent_blend.py --recipe configs/blend_recipe.yaml
-#   3. python scripts/preprocess_data.py -c configs/train_blended_exp2.yaml
+#   2. python -m scripts.intelligent_blend --recipe configs/blend_recipe.yaml
+#   3. python -m scripts.preprocess_data -c configs/train_blended_exp2.yaml
 
 extends: train_lora_bf16.yaml
 
@@ -35,7 +35,7 @@ train:
   # Removed max_steps to allow full epoch traversal on the larger dataset
   per_device_train_batch_size: 2
   per_device_eval_batch_size: 2
-  gradient_accumulation_steps: 8
+  gradient_accumulation_steps: 16
   learning_rate: 2.0e-4
   lr_scheduler_type: cosine
   warmup_ratio: 0.03
@@ -43,7 +43,7 @@ train:
   optim: adamw_torch
   bf16: true
   fp16: false
-  gradient_checkpointing: true
+  gradient_checkpointing: false
   max_grad_norm: 1.0
 
   logging_steps: 10
@@ -56,12 +56,13 @@ train:
   metric_for_best_model: eval_loss
   greater_is_better: false
 
-  report_to: ["none"] # Change to ["wandb"] if you wish to track the loss curve
+  report_to: ["wandb"] # Change to ["wandb"] if you wish to track the loss curve
   seed: 42
-  dataloader_num_workers: 2
+  dataloader_num_workers: 8
   overfit_single_batch: false
+  packing: true
 
 tracking:
-  use_wandb: false
+  use_wandb: true
   project: toolcall_lm
-  tags: ["blended", "xlam+toolace", "exp2", "qwen3-8b", "schema-dropout"]
+  tags: ["blended", "xlam+toolace", "exp2", "qwen3-8b", "schema-dropout","flashAttension"]

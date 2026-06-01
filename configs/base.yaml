@@ -28,7 +28,7 @@ model:
   dtype: bfloat16
   # attn_implementation: "sdpa" works everywhere; "flash_attention_2" is faster
   # if flash-attn is installed and compatible with your ARM build.
-  attn_implementation: sdpa
+  attn_implementation: flash_attention_2
   # Trust remote code is required for some chat templates (Qwen included).
   trust_remote_code: true
 

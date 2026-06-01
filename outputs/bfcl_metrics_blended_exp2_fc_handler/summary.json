@@ -1,0 +1,13 @@
+{
+  "per_category": {
+    "multi_turn_base": {
+      "file": "BFCL_V4_CSVs",
+      "accuracy": 0.22
+    },
+    "multi_turn_miss_func": {
+      "file": "BFCL_V4_CSVs",
+      "accuracy": 0.21
+    }
+  },
+  "average_accuracy": 0.215
+}
