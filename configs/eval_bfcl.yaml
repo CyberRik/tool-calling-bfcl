@@ -14,7 +14,7 @@ eval:
   bfcl_model_name: "Qwen/Qwen3-8B"
   # Path to the fine-tuned adapter (or merged model). Set via TOOLCALL_LM_ADAPTER
   # env var or point directly at the checkpoint directory.
-  local_model_path: "outputs/blended_exp2_merged"
+  local_model_path: "outputs/checkpoints/blended_exp2/final"
   
 
   # Backend: "local" runs the model in-process via vllm; "openai"
@@ -55,6 +55,6 @@ eval:
   # Where BFCL writes per-category result files.
   results_subdir: bfcl_results_fintuned_XLAMToolAce_all
   metrics_subdir: bfcl_metrics_fintuned_XLAMToolAce_all
-  gpu_memory_utilization: 0.6
+  gpu_memory_utilization: 0.7
   # If true, after the BFCL run we automatically run failure analysis.
   run_failure_analysis: false
