@@ -79,11 +79,21 @@ def run_training(cfg: DotDict) -> Path:
         training_template = None
 
     # ---- Datasets (pretokenized) ----
-    processed_file = resolve_path(paths.train_processed) / "train.jsonl"
+    # data.train_file in the config takes precedence over the conventional
+    # paths.train_processed/train.jsonl default. This lets per-experiment
+    # configs point at any prepared JSONL without renaming files or creating
+    # extra directories.
+    train_file_override = cfg.data.get("train_file")
+    if train_file_override:
+        processed_file = resolve_path(train_file_override)
+        log.info("Using explicit data.train_file: %s", processed_file)
+    else:
+        processed_file = resolve_path(paths.train_processed) / "train.jsonl"
     if not processed_file.exists():
         raise FileNotFoundError(
             f"Processed training file not found at {processed_file}.\n"
-            "Did you run `python scripts/preprocess_data.py`?"
+            "If data.train_file is set in your config, verify that path.\n"
+            "Otherwise run `python scripts/preprocess_data.py`."
         )
 
     train_ds, val_ds = build_datasets(
