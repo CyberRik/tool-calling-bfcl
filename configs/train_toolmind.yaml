@@ -39,3 +39,4 @@ tracking:
   tags: ["toolmind", "blended", "xlam+toolace+toolmind", "qwen3-8b", "schema-dropout"]
 
 # ※ recap: Six launch-preparation files were created and two bugs fixed so training can start immediately once the ToolACE+xLAM checkpoint is ready. Fill in  model.name in configs/train_toolmind.yaml, then run validate_checkpoint.py, smoke_test.py, and train.py.
+# -----------------------------------------------------------------------------
