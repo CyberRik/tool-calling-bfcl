@@ -1,0 +1,33 @@
+# =============================================================================
+# eval_toolmind_multiturn.yaml — multi-turn BFCL evaluation for ToolMind run
+# =============================================================================
+# Runs the four multi-turn BFCL categories that ToolMind was specifically
+# integrated to improve. Update local_model_path before running.
+#
+# Usage:
+#   python scripts/eval_bfcl.py --config configs/eval_toolmind_multiturn.yaml
+#
+# To override the model path without editing this file:
+#   TOOLCALL_LM_ADAPTER=/path/to/checkpoint \
+#     python scripts/eval_bfcl.py --config configs/eval_toolmind_multiturn.yaml
+# =============================================================================
+
+extends: eval_bfcl.yaml
+
+eval:
+  bfcl_model_name: "Qwen/Qwen3-8B-FC"
+
+  # Path to the trained ToolMind checkpoint (adapter or merged model).
+  # Update this to outputs/checkpoints/toolmind_10k_blend/final after training.
+  local_model_path: "outputs/checkpoints/toolmind_10k_blend/final"
+  adapter_path: null
+
+  categories:
+    - multi_turn_base
+    - multi_turn_miss_func
+    - multi_turn_miss_param
+    - multi_turn_long_context
+
+  results_subdir: bfcl_results_toolmind_multiturn
+  metrics_subdir: bfcl_metrics_toolmind_multiturn
+  run_failure_analysis: false

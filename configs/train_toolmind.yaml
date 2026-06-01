@@ -1,0 +1,41 @@
+# =============================================================================
+# train_toolmind.yaml — ToolMind 10k integration run
+# =============================================================================
+# Continues from the ToolACE+xLAM blended checkpoint, adding 10,000
+# high-quality ToolMind graph_syn examples to strengthen multi-turn,
+# dependency-chain, and tool-result-consumption behaviours.
+#
+# Prerequisites on the GPU host:
+#   1. git checkout feature/architectural-toolcall-upgrades
+#   2. Confirm data/train/processed/train_with_toolmind_10k.jsonl exists (50,497 rows)
+#   3. Fill in model.name below with the ToolACE+xLAM checkpoint path
+#   4. python scripts/validate_checkpoint.py --checkpoint <path>
+#   5. python scripts/smoke_test.py --checkpoint <path>
+#   6. python scripts/train.py --config configs/train_toolmind.yaml
+# =============================================================================
+
+extends: train_blended_exp2.yaml
+
+run_name: toolmind_10k_blend
+output_subdir: toolmind_10k_blend
+
+model:
+  # !! FILL IN BEFORE LAUNCH !!
+  # Path to the ToolACE+xLAM checkpoint produced by the blended_exp2 run.
+  # Example: outputs/checkpoints/blended_exp2/final
+  # Can also be set via env var: BASE_MODEL=/path/to/checkpoint
+  name: TOOLACE_XLAM_CHECKPOINT_PATH
+
+data:
+  # Explicit file path — trainer.py will use this instead of the default
+  # paths.train_processed/train.jsonl. Points directly at the ToolMind-
+  # augmented blend (50,497 rows = 40,497 ToolACE+xLAM + 10,000 ToolMind).
+  train_file: "data/train/processed/train_with_toolmind_10k.jsonl"
+  schema_dropout_prob: 0.15
+
+tracking:
+  use_wandb: false
+  project: toolcall_lm
+  tags: ["toolmind", "blended", "xlam+toolace+toolmind", "qwen3-8b", "schema-dropout"]
+
+# ※ recap: Six launch-preparation files were created and two bugs fixed so training can start immediately once the ToolACE+xLAM checkpoint is ready. Fill in  model.name in configs/train_toolmind.yaml, then run validate_checkpoint.py, smoke_test.py, and train.py.
