@@ -1,4 +1,4 @@
-# ToolCallLM Project Conventions
+## ToolCallLM Project Conventions
 
 ## Run Summaries
 Whenever generating a markdown summary for a fine-tuning run (e.g., `blended_exp2_run_summary.md`), **always** include a comparison to the baseline evaluation results (from the untuned model) in the BFCL Evaluation Results section. 
