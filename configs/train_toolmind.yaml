@@ -24,7 +24,7 @@ model:
   # Path to the ToolACE+xLAM checkpoint produced by the blended_exp2 run.
   # Example: outputs/checkpoints/blended_exp2/final
   # Can also be set via env var: BASE_MODEL=/path/to/checkpoint
-  name: /home/team-a/Desktop/ToolCallLM_finetune/ToolCallLM/outputs/checkpoints/blended_exp2/final
+  name: /home/team-a/Desktop/ToolCallLM_finetune/ToolCallLM/outputs/merged_qwen3_blended_exp2_1
 
 train:
   # 2. MITIGATE FORGETTING: Drop from 2.0e-4 to 1.0e-4 (or 5.0e-5) to protect the single-turn head
@@ -33,7 +33,7 @@ train:
   warmup_ratio: 0.05
 
   # 4. PREVENT TRUNCATION: Increase sequence length so long multi-turn trajectories aren't chopped off
-  max_seq_length: 4096
+  max_seq_length: 8192
 
 data:
   # Explicit file path — trainer.py will use this instead of the default

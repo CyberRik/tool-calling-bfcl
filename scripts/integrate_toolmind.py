@@ -170,7 +170,7 @@ def convert_row(raw: dict) -> dict | None:
 
     Returns None if the row fails schema validation after conversion.
     """
-    conversations = raw.get("conversations") or []
+    conversations = raw.get("messages") or raw.get("conversations") or []
     tools         = raw.get("tools") or []
 
     clean_messages: list[dict] = []
@@ -247,50 +247,48 @@ def stream_and_score() -> list[dict]:
 
     Returns a list of dicts with keys: row, signals.
     """
-    from datasets import load_dataset   # imported here to keep top-level clean
-
-    log.info("Connecting to Nanbeige/ToolMind  split=%s ...", HF_SPLIT)
-    ds = load_dataset(
-        HF_DATASET_ID,
-        split=HF_SPLIT,
-        streaming=True,
-        trust_remote_code=False,
-    )
+    import json
+    from collections import defaultdict
+    import time
+    
+    log.info("Reading local file data/toolmind/raw/toolmind_10k.jsonl ...")
 
     scored: list[dict] = []
     counters = defaultdict(int)
     t0 = time.monotonic()
 
-    for raw in ds:
-        counters["streamed"] += 1
-        if counters["streamed"] > STREAM_CAP:
-            break
+    with open("data/toolmind/raw/toolmind_10k.jsonl", "r") as f:
+        for line in f:
+            raw = json.loads(line)
+            counters["streamed"] += 1
+            if counters["streamed"] > STREAM_CAP:
+                break
 
-        if counters["streamed"] % LOG_EVERY == 0:
-            elapsed = time.monotonic() - t0
-            log.info(
-                "Streamed %6d | passed %5d | rejected %5d | elapsed %.0fs",
-                counters["streamed"],
-                counters["passed"],
-                counters["rejected"],
-                elapsed,
-            )
+            if counters["streamed"] % LOG_EVERY == 0:
+                elapsed = time.monotonic() - t0
+                log.info(
+                    "Streamed %6d | passed %5d | rejected %5d | elapsed %.0fs",
+                    counters["streamed"],
+                    counters["passed"],
+                    counters["rejected"],
+                    elapsed,
+                )
 
-        row = convert_row(raw)
-        if row is None:
-            counters["rejected"] += 1
-            continue
+            row = convert_row(raw)
+            if row is None:
+                counters["rejected"] += 1
+                continue
 
-        signals = score_row(row["messages"])
-        counters["passed"] += 1
+            signals = score_row(row["messages"])
+            counters["passed"] += 1
 
-        # Hard filter: skip trivially single-turn with ≤1 tool call.
-        if not signals["multi_turn"] and signals["n_tc_turns"] <= 1:
-            counters["filtered_trivial"] += 1
-            continue
+            # Hard filter: skip trivially single-turn with ≤1 tool call.
+            if not signals["multi_turn"] and signals["n_tc_turns"] <= 1:
+                counters["filtered_trivial"] += 1
+                continue
 
-        counters["candidate"] += 1
-        scored.append({"row": row, "signals": signals})
+            counters["candidate"] += 1
+            scored.append({"row": row, "signals": signals})
 
     elapsed = time.monotonic() - t0
     log.info("─" * 60)
