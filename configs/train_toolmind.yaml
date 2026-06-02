@@ -32,6 +32,7 @@ train:
   # 3. SMOOTH RAMP-UP: Extend warmup ratio for a safer gradient transition on a cold optimizer
   warmup_ratio: 0.05
 
+tokenizer:
   # 4. PREVENT TRUNCATION: Increase sequence length so long multi-turn trajectories aren't chopped off
   max_seq_length: 8192
 
