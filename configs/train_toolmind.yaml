@@ -16,15 +16,24 @@
 
 extends: train_blended_exp2.yaml
 
-run_name: toolmind_10k_blend
-output_subdir: toolmind_10k_blend
+run_name: toolmind_10k_blend_exp3
+output_subdir: toolmind_10k_blend_exp3
 
 model:
   # !! FILL IN BEFORE LAUNCH !!
   # Path to the ToolACE+xLAM checkpoint produced by the blended_exp2 run.
   # Example: outputs/checkpoints/blended_exp2/final
   # Can also be set via env var: BASE_MODEL=/path/to/checkpoint
-  name: TOOLACE_XLAM_CHECKPOINT_PATH
+  name: /home/team-a/Desktop/ToolCallLM_finetune/ToolCallLM/outputs/checkpoints/blended_exp2/final
+
+train:
+  # 2. MITIGATE FORGETTING: Drop from 2.0e-4 to 1.0e-4 (or 5.0e-5) to protect the single-turn head
+  learning_rate: 5.0e-5
+  # 3. SMOOTH RAMP-UP: Extend warmup ratio for a safer gradient transition on a cold optimizer
+  warmup_ratio: 0.05
+
+  # 4. PREVENT TRUNCATION: Increase sequence length so long multi-turn trajectories aren't chopped off
+  max_seq_length: 4096
 
 data:
   # Explicit file path — trainer.py will use this instead of the default

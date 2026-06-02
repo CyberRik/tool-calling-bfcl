@@ -29,7 +29,7 @@ def main(config: str = typer.Option("configs/base.yaml", "--config", "-c")):
     setup_logging()
     cfg = apply_env_overrides(load_config(config))
     input_dir = resolve_path(cfg.paths.train_raw)
-    output_file = resolve_path(cfg.paths.train_processed) / "train.jsonl"
+    output_file = resolve_path(cfg.paths.train_processed) / "train_with_toolmind_10k.jsonl"
 
     if not input_dir.exists():
         typer.echo(
