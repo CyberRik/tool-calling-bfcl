@@ -74,8 +74,8 @@ def run_training(cfg: DotDict) -> Path:
             cfg.model.name, trust_remote_code=cfg.model.trust_remote_code
         )
         tokenizer.padding_side = cfg.tokenizer.padding_side_train
-        if tokenizer.pad_token is None:
-            tokenizer.pad_token = tokenizer.eos_token
+        tokenizer.pad_token = tokenizer.eos_token if tokenizer.pad_token is None else tokenizer.pad_token
+        tokenizer.pad_token_id = tokenizer.eos_token_id if tokenizer.pad_token_id is None else tokenizer.pad_token_id
         training_template = None
 
     # ---- Datasets (pretokenized) ----

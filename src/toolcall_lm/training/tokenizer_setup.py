@@ -52,6 +52,7 @@ def add_dedicated_pad_token(
 
     if pad_token in tokenizer.get_vocab():
         tokenizer.pad_token = pad_token
+        tokenizer.pad_token_id = tokenizer.get_vocab()[pad_token]
         log.info("Reusing existing vocab entry %r as pad token", pad_token)
         return tokenizer
 

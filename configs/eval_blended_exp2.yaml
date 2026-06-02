@@ -2,11 +2,11 @@ extends: eval_bfcl.yaml
 
 eval:
   # Merged model path
-  local_model_path: outputs/merged_qwen3_blended_exp2
+  local_model_path: outputs/merged_qwen3_blended_exp2_1
   
   # Adapter path is no longer needed since we merged
   adapter_path: null
 
   # Distinct output folders so you don't overwrite other runs
-  results_subdir: bfcl_results_blended_exp2_all
-  metrics_subdir: bfcl_metrics_blended_exp2_all
+  results_subdir: bfcl_results_blended_exp2_1_all
+  metrics_subdir: bfcl_metrics_blended_exp2_1_all

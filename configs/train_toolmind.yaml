@@ -34,7 +34,7 @@ data:
   schema_dropout_prob: 0.15
 
 tracking:
-  use_wandb: false
+  use_wandb: true
   project: toolcall_lm
   tags: ["toolmind", "blended", "xlam+toolace+toolmind", "qwen3-8b", "schema-dropout"]
 
