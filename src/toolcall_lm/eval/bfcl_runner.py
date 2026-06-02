@@ -66,6 +66,14 @@ def run_bfcl(cfg: DotDict) -> dict:
 def _build_env(cfg: DotDict) -> dict:
     """Environment for the bfcl subprocess."""
     env = os.environ.copy()
+    
+    # Intelligently set max_model_len to prevent vLLM KV cache starvation
+    cats = cfg.eval.get("categories", [])
+    if "all" in cats or any("long_context" in c for c in cats):
+        env["VLLM_MAX_MODEL_LEN"] = "131072"
+    else:
+        env["VLLM_MAX_MODEL_LEN"] = "8192"
+
     if cfg.eval.backend == "openai":
         env["OPENAI_API_KEY"] = cfg.eval.api_key
         env["OPENAI_BASE_URL"] = cfg.eval.api_base
@@ -80,6 +88,7 @@ def _build_generate_cmd(cfg: DotDict, results_dir: Path) -> list[str]:
         "--test-category", ",".join(cfg.eval.categories),
         "--result-dir", str(results_dir),
         "--temperature", str(cfg.eval.temperature),
+        "--num-threads", "32",
     ]
     if cfg.eval.get("local_model_path"):
         cmd += ["--local-model-path", str(cfg.eval.local_model_path)]

@@ -10,13 +10,21 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from .thought_injection import inject_thought_in_place
+
 
 def render_tools_json_schema(tools: list[dict]) -> str:
     """Render OpenAI-style tool specs as deterministic JSON text."""
     return json.dumps(tools or [], ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
-def _json_type_to_py(t: str | None) -> str:
+def _json_type_to_py(t: str | list[str] | None) -> str:
+    if isinstance(t, list):
+        if not t:
+            return "Any"
+        mapped = [_json_type_to_py(sub_t) for sub_t in t]
+        return " | ".join(mapped)
+
     t = (t or "Any").lower()
     mapping = {
         "string": "str",
@@ -101,6 +109,8 @@ def apply_schema_jitter_to_messages(
     """
     if not tools:
         return list(messages), None, "none"
+    tools = list(tools)
+    inject_thought_in_place(tools)
     if not use_python_signature:
         return list(messages), list(tools), "json_schema"
 

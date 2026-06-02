@@ -1,85 +1,15 @@
 # =============================================================================
-# train_lora_bf16.yaml — default recipe: plain LoRA, BF16, single GPU
+# train_lora_bf16.yaml — backward-compatibility alias for train_lora.yaml
 # =============================================================================
-# This is the recommended starting point on DGX Spark. It does NOT use
-# bitsandbytes, so it works even if 4-bit quantization is unavailable on ARM.
-# Memory footprint for Qwen3-8B at BF16 + LoRA: ~22 GB peak. Fits comfortably
-# in DGX Spark's 128 GB unified memory.
+# All settings have moved to train_lora.yaml. This stub is retained so that
+# existing scripts, CI references, and run histories that point to this filename
+# continue to work without change.
+#
+# New experiments should reference train_lora.yaml directly.
+# =============================================================================
 
-extends: base.yaml
+extends: train_lora.yaml
 
+# Preserve the original output path so existing checkpoints are not orphaned.
 run_name: lora_bf16_baseline
-
-# Where this run writes its outputs. The trainer creates this directory and
-# writes adapter checkpoints, trainer_state.json, and the resolved config.
 output_subdir: lora_bf16_baseline
-
-# ---------- Quantization ----------
-quantization:
-  # "none" = full BF16 weights (this recipe).
-  # Set to "nf4" in train_qlora.yaml to enable QLoRA.
-  mode: none
-
-# ---------- LoRA ----------
-lora:
-  # Rank. 16 is a good baseline for 7-8B models on small datasets. Lower if
-  # you see overfitting; raise to 32-64 for harder tasks or more data.
-  r: 16
-  # Alpha is typically 2*r. PEFT scales the LoRA delta by alpha/r.
-  alpha: 32
-  dropout: 0.05
-  bias: none
-  # Target attention + MLP projections. Names match Qwen3 / Qwen2.5 layers;
-  # if you swap to Llama, these names are identical. For other architectures
-  # check `model.named_modules()`.
-  target_modules:
-    - q_proj
-    - k_proj
-    - v_proj
-    - o_proj
-    - gate_proj
-    - up_proj
-    - down_proj
-  # We train a causal LM, not seq2seq.
-  task_type: CAUSAL_LM
-
-# ---------- Optimization ----------
-train:
-  # SFTTrainer wraps the HF Trainer; these keys flow into TrainingArguments.
-  num_train_epochs: 3
-  per_device_train_batch_size: 2
-  per_device_eval_batch_size: 2
-  gradient_accumulation_steps: 8     # effective batch = 16
-  learning_rate: 2.0e-4              # high because we're training adapters
-  lr_scheduler_type: cosine
-  warmup_ratio: 0.03
-  weight_decay: 0.0
-  optim: adamw_torch                 # use "paged_adamw_8bit" with QLoRA
-  bf16: true
-  fp16: false
-  gradient_checkpointing: true
-  max_grad_norm: 1.0
-
-  logging_steps: 10
-  eval_strategy: steps
-  eval_steps: 100
-  save_strategy: steps
-  save_steps: 200
-  save_total_limit: 3
-  load_best_model_at_end: true
-  metric_for_best_model: eval_loss
-  greater_is_better: false
-
-  report_to: ["none"]                # set to ["wandb"] to enable W&B
-  seed: 42
-  dataloader_num_workers: 2
-
-  # If true, train one batch repeatedly to verify the loss can drop to ~0.
-  # Sanity check for the whole pipeline.
-  overfit_single_batch: false
-
-# ---------- Tracking ----------
-tracking:
-  use_wandb: false                   # toggled by setting report_to=["wandb"] above
-  project: toolcall_lm
-  tags: ["lora", "bf16", "qwen3-8b"]

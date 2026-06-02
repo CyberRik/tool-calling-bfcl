@@ -8,12 +8,16 @@ venv/
 # tests/
 
 # Local data and outputs
+node_modules/
 .env
 .hf_cache/
 data/train/processed/train.jsonl
+data/train/processed/train_with_toolmind_10k.jsonl
+data/train/processed/toolmind_10k.jsonl
 checkpoints/
 wandb/
 *.log
+*.jsonl
 
 
 

@@ -23,7 +23,7 @@
 #       --run-dir outputs/checkpoints/phase1_xlam_toolace_tier1
 # =============================================================================
 
-extends: train_lora_bf16.yaml
+extends: train_lora.yaml
 
 run_name: phase1_xlam_toolace_tier1
 output_subdir: phase1_xlam_toolace_tier1

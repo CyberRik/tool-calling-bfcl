@@ -6,7 +6,7 @@
 # 10 steps. Loss should decrease from the first to the last step; if it does
 # not, something is broken upstream.
 
-extends: train_lora_bf16.yaml
+extends: train_lora.yaml
 
 run_name: dry_run
 output_subdir: dry_run
@@ -30,5 +30,6 @@ train:
   warmup_ratio: 0.0
   learning_rate: 2.0e-4
   overfit_single_batch: false
+  load_best_model_at_end: false        # save_strategy=no; must be false
   bf16: true
   gradient_checkpointing: false        # off for speed in dry run

@@ -60,14 +60,17 @@ def build_bnb_config(quant_cfg: dict[str, Any]):
         ) from e
 
     if mode == "nf4":
-        return BitsAndBytesConfig(
-            load_in_4bit=True,
-            bnb_4bit_quant_type="nf4",
-            bnb_4bit_use_double_quant=quant_cfg.get("double_quant", True),
-            bnb_4bit_compute_dtype=getattr(
+        kwargs: dict[str, Any] = {
+            "load_in_4bit": True,
+            "bnb_4bit_quant_type": "nf4",
+            "bnb_4bit_use_double_quant": quant_cfg.get("double_quant", True),
+            "bnb_4bit_compute_dtype": getattr(
                 torch, quant_cfg.get("compute_dtype", "bfloat16")
             ),
-        )
+        }
+        if "quant_storage" in quant_cfg:
+            kwargs["bnb_4bit_quant_storage"] = quant_cfg["quant_storage"]
+        return BitsAndBytesConfig(**kwargs)
     if mode == "int8":
         return BitsAndBytesConfig(load_in_8bit=True)
     raise ValueError(f"Unknown quantization mode: {mode}")

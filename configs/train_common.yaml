@@ -1,0 +1,84 @@
+# =============================================================================
+# train_common.yaml — shared LoRA hyperparameters and training defaults
+# =============================================================================
+# Sits between base.yaml and the path-specific configs (train_lora.yaml,
+# train_qlora.yaml). Contains settings that are identical regardless of
+# whether the base model is loaded at BF16 or quantized to NF4.
+#
+# What belongs here:
+#   - LoRA architecture (rank, target modules) — identical for both paths
+#   - Training schedule (scheduler type, warmup, epochs)
+#   - Eval + checkpoint cadence
+#   - Precision flags, logging, and seed defaults
+#
+# What does NOT belong here:
+#   - batch sizes            (memory-budget-dependent, differs between paths)
+#   - optimizer              (paged_adamw_8bit vs adamw_torch)
+#   - max_grad_norm          (0.3 for NF4, 1.0 for BF16)
+#   - quantization block     (path-specific; see train_lora.yaml / train_qlora.yaml)
+#   - run_name / output_subdir (experiment-specific)
+# =============================================================================
+
+extends: base.yaml
+
+# Safe default: no quantization (BF16 path). train_qlora.yaml overrides to nf4.
+quantization:
+  mode: none
+
+# ---------- LoRA ----------
+# r=16 / alpha=32 is a sound baseline for 7-8B models on small datasets.
+# Both BF16 and QLoRA paths use the same rank; adapter expressivity does not
+# change with the base-model quantization.
+lora:
+  r: 16
+  alpha: 32                  # scaling = alpha/r = 2.0 (standard)
+  dropout: 0.05
+  bias: none
+  # Target all attention + MLP projections. Names are shared across Qwen3,
+  # Qwen2.5, and Llama architectures. Adjust for other model families.
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+  task_type: CAUSAL_LM
+
+# ---------- Training schedule ----------
+train:
+  num_train_epochs: 3
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  bf16: true
+  fp16: false
+  gradient_checkpointing: false
+
+  # Logging
+  logging_steps: 10
+  report_to: ["wandb"]        # set ["wandb"] to enable W&B
+  seed: 42
+  dataloader_num_workers: 8
+  overfit_single_batch: false
+
+  # Eval + checkpoint cadence
+  eval_strategy: steps
+  eval_steps: 100
+  save_strategy: steps
+  save_steps: 200
+  save_total_limit: 3
+
+  # Model selection: default to false (safe for any path). BF16 path overrides
+  # to true because reloading a full-precision adapter is fast and cheap.
+  # QLoRA path keeps false: reloading a quantized checkpoint is slow and can OOM.
+  load_best_model_at_end: false
+  metric_for_best_model: eval_loss
+  greater_is_better: false
+
+# ---------- Tracking ----------
+tracking:
+  use_wandb: true
+  project: toolcall_lm
+  tags: ["run3", "bracket-format", "flash-attention"]

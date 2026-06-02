@@ -1,0 +1,38 @@
+# =============================================================================
+# train_lora_dry_run.yaml — BF16 LoRA smoke test (10 steps, < 5 min)
+# =============================================================================
+# Purpose: validate the full BF16 LoRA path without launching a real run.
+#
+# Validates in order:
+#   1. Base model loads at BF16 (no bitsandbytes required)
+#   2. LoRA adapters attach to all target_modules
+#   3. At least one optimizer step completes without NaN/Inf
+#   4. Adapter checkpoint is written to outputs/lora_dry_run/final/
+#
+# Usage:
+#   python scripts/train.py --config configs/train_lora_dry_run.yaml
+#
+# No special requirements beyond the base training environment.
+
+extends: train_lora.yaml
+
+run_name: lora_dry_run
+output_subdir: lora_dry_run
+
+data:
+  max_train_examples: 32
+  max_val_examples: 8
+  val_fraction: 0.1
+  drop_overlong: true
+
+train:
+  max_steps: 10                          # hard cap; finishes in < 5 min
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 1
+  gradient_accumulation_steps: 1
+  gradient_checkpointing: false          # off for speed; BF16 has headroom
+  load_best_model_at_end: false          # must be false when save_strategy=no
+  save_strategy: "no"
+  eval_strategy: "no"
+  logging_steps: 1
+  warmup_ratio: 0.0

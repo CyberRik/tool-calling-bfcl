@@ -69,18 +69,51 @@ def _normalize_row(row: dict) -> dict:
     explicit — heuristics that look smart almost always misclassify edge cases.
     """
     if "messages" in row and "tools" in row:
-        return _convert_openai_chat(row)
-    if "query" in row and "answers" in row:
+        norm = _convert_openai_chat(row)
+    elif "query" in row and "answers" in row:
         # xLAM Salesforce/xlam-function-calling-60k format
-        return _convert_xlam(row)
-    if "conversations" in row and "system" in row and _is_toolace(row):
+        norm = _convert_xlam(row)
+    elif "conversations" in row and "system" in row and _is_toolace(row):
         # ToolACE Team-ACE/ToolACE format (system prompt embeds tools as JSON)
-        return _convert_toolace(row)
-    if "conversations" in row:
-        return _convert_sharegpt(row)
-    if "instruction" in row and "output" in row:
-        return _convert_alpaca_toolcall(row)
-    raise ValueError(f"Unknown raw schema (keys: {sorted(row.keys())})")
+        norm = _convert_toolace(row)
+    elif "conversations" in row:
+        norm = _convert_sharegpt(row)
+    elif "instruction" in row and "output" in row:
+        norm = _convert_alpaca_toolcall(row)
+    else:
+        raise ValueError(f"Unknown raw schema (keys: {sorted(row.keys())})")
+
+    # --- Apply Format Translation & Completion Signals ---
+    from .bfcl_format import format_tool_calls_as_bfcl_string
+    messages = norm.get("messages", [])
+    new_messages = []
+    
+    n = len(messages)
+    for i, msg in enumerate(messages):
+        role = msg.get("role")
+        
+        # Task 2: Convert assistant tool_calls to native Python AST content
+        if role == "assistant" and msg.get("tool_calls"):
+            msg["content"] = format_tool_calls_as_bfcl_string(msg["tool_calls"])
+            del msg["tool_calls"]
+            if "name" in msg:
+                del msg["name"]
+
+        new_messages.append(msg)
+        
+        # Task 3: Inject turn-completion signals
+        if role == "tool":
+            next_msg = messages[i + 1] if i + 1 < n else None
+            next_role = next_msg.get("role") if next_msg else None
+            
+            # If the tool result is followed by the end of the conversation
+            # or the user's next turn, the assistant never output a completion.
+            # We inject the empty container "[]" to teach the model to yield control.
+            if next_role == "user" or next_role is None:
+                new_messages.append({"role": "assistant", "content": "[]"})
+
+    norm["messages"] = new_messages
+    return norm
 
 
 # ---------------------------------------------------------------------------

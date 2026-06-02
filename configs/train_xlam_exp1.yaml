@@ -19,7 +19,7 @@
 #   2. python scripts/preprocess_data.py -c configs/base.yaml
 #   3. python scripts/audit_xlam_dataset.py --token-stats  (optional sanity)
 
-extends: train_lora_bf16.yaml
+extends: train_lora.yaml
 
 run_name: xlam_exp1
 output_subdir: xlam_exp1

@@ -28,7 +28,7 @@ model:
   dtype: bfloat16
   # attn_implementation: "sdpa" works everywhere; "flash_attention_2" is faster
   # if flash-attn is installed and compatible with your ARM build.
-  attn_implementation: sdpa
+  attn_implementation: flash_attention_2
   # Trust remote code is required for some chat templates (Qwen included).
   trust_remote_code: true
 
@@ -40,7 +40,7 @@ tokenizer:
   padding_side_infer: left
   # Sequence length cap applied at tokenization. Longer examples are dropped
   # (see data/dataset.py) rather than truncated, to avoid corrupting tool calls.
-  max_seq_length: 4096
+  max_seq_length: 2048
   # Reusing the existing but unused endoftext token as pad_token.
   # This avoids resizing the vocabulary and keeps embeddings frozen.
   # (Changed from "<|ft_pad|>" to save ~12GB VRAM during training)

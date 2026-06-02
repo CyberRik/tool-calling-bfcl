@@ -14,6 +14,8 @@ _TOOL_BLOCK_PREAMBLE = (
     "You have access to the following tools. To call a tool, reply with a "
     "JSON object of the form:\n"
     '  {"name": "<tool_name>", "arguments": {<JSON arguments>}}\n'
+    "For every tool call, you must first populate the '_thought' parameter "
+    "with your analytical reasoning before generating any other argument values.\n"
     "Only call a tool when it is necessary. Otherwise, respond directly.\n"
     "\nAvailable tools:"
 )

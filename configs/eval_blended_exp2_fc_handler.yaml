@@ -1,0 +1,13 @@
+extends: eval_blended_exp2.yaml
+
+eval:
+  bfcl_model_name: "Qwen/Qwen3-8B-FC"
+  local_model_path: outputs/merged_qwen3_blended_exp2
+  adapter_path: null
+  gpu_memory_utilization: 0.7
+  categories:
+    - multi_turn_base
+    - multi_turn_miss_func
+  results_subdir: bfcl_results_blended_exp2_fc_handler
+  metrics_subdir: bfcl_metrics_blended_exp2_fc_handler
+  run_failure_analysis: false

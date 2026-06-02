@@ -30,6 +30,12 @@ inference:
   # quick iteration and turn on for production.
   merge_adapter: false
 
+  # If true, use outlines FSM-based constrained decoding to force the model to
+  # produce syntactically valid JSON in tool arguments. Compiles tool schemas
+  # into a regex-based FSM at first call. Falls back to native generation if
+  # outlines is not installed or compilation fails.
+  use_constrained_decoding: false
+
 api:
   host: 127.0.0.1
   port: 8000

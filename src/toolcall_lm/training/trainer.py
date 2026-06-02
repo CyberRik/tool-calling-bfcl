@@ -51,6 +51,7 @@ def run_training(cfg: DotDict) -> Path:
     setup_logging(log_file=output_root / "training.log")
     set_seed(cfg.seed)
     _persist_resolved_config(cfg, output_root)
+    _log_training_mode(cfg)
 
     masking_cfg = cfg.get("masking", DotDict({}))
     use_response_only = masking_cfg.get("response_only", True)
@@ -73,16 +74,26 @@ def run_training(cfg: DotDict) -> Path:
             cfg.model.name, trust_remote_code=cfg.model.trust_remote_code
         )
         tokenizer.padding_side = cfg.tokenizer.padding_side_train
-        if tokenizer.pad_token is None:
-            tokenizer.pad_token = tokenizer.eos_token
+        tokenizer.pad_token = tokenizer.eos_token if tokenizer.pad_token is None else tokenizer.pad_token
+        tokenizer.pad_token_id = tokenizer.eos_token_id if tokenizer.pad_token_id is None else tokenizer.pad_token_id
         training_template = None
 
     # ---- Datasets (pretokenized) ----
-    processed_file = resolve_path(paths.train_processed) / "train.jsonl"
+    # data.train_file in the config takes precedence over the conventional
+    # paths.train_processed/train.jsonl default. This lets per-experiment
+    # configs point at any prepared JSONL without renaming files or creating
+    # extra directories.
+    train_file_override = cfg.data.get("train_file")
+    if train_file_override:
+        processed_file = resolve_path(train_file_override)
+        log.info("Using explicit data.train_file: %s", processed_file)
+    else:
+        processed_file = resolve_path(paths.train_processed) / "train.jsonl"
     if not processed_file.exists():
         raise FileNotFoundError(
             f"Processed training file not found at {processed_file}.\n"
-            "Did you run `python scripts/preprocess_data.py`?"
+            "If data.train_file is set in your config, verify that path.\n"
+            "Otherwise run `python scripts/preprocess_data.py`."
         )
 
     train_ds, val_ds = build_datasets(
@@ -97,6 +108,7 @@ def run_training(cfg: DotDict) -> Path:
         chat_template=training_template,
         response_only=use_response_only,
         schema_jitter_probability=cfg.data.get("schema_jitter_probability", 0.0),
+        schema_dropout_prob=cfg.data.get("schema_dropout_prob", 0.15),
     )
 
     _log_phase1_dataset_stats(processed_file, train_ds, val_ds)
@@ -330,6 +342,35 @@ def _log_overfit_example_stats(train_ds, processed_file: Path) -> None:
                 break
     except Exception as exc:
         log.warning("OVERFIT EXAMPLE — could not read raw row properties: %s", exc)
+
+
+def _log_training_mode(cfg: DotDict) -> None:
+    """Emit a mode banner before model loading so it is the first thing in the log."""
+    quant_cfg = cfg.get("quantization", DotDict({}))
+    mode = quant_cfg.get("mode", "none")
+    train_cfg = cfg.train
+
+    if mode == "none":
+        label = "LoRA (BF16)"
+        compute_dtype = "bfloat16" if train_cfg.get("bf16", False) else "float16"
+    elif mode == "nf4":
+        label = "QLoRA (NF4)"
+        compute_dtype = quant_cfg.get("compute_dtype", "bfloat16")
+    elif mode == "int8":
+        label = "QLoRA (INT8)"
+        compute_dtype = "float16"
+    else:
+        label = f"Unknown ({mode})"
+        compute_dtype = "unknown"
+
+    log.info("=" * 60)
+    log.info("TRAINING MODE : %s", label)
+    log.info("  quantization  : %s", mode)
+    log.info("  compute dtype : %s", compute_dtype)
+    log.info("  optimizer     : %s", train_cfg.get("optim", "(default)"))
+    log.info("  grad ckpt     : %s", train_cfg.get("gradient_checkpointing", False))
+    log.info("  run name      : %s", cfg.get("run_name", "(unset)"))
+    log.info("=" * 60)
 
 
 def _persist_resolved_config(cfg: DotDict, output_dir: Path) -> None:

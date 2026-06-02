@@ -1,0 +1,30 @@
+# =============================================================================
+# train_toolace_full.yaml — ToolACE-only finetune (full dataset)
+# =============================================================================
+# Goal: fine-tune on the complete ToolACE dataset with the standard BF16 LoRA
+# recipe, while increasing max_seq_length to keep the full ToolACE trajectories.
+#
+# Prerequisites:
+#   1. data/train/raw contains ONLY toolace.jsonl
+#   2. python scripts/preprocess_data.py -c configs/base.yaml
+#
+# Run with:
+#   python scripts/train.py --config configs/train_toolace_full.yaml
+# =============================================================================
+
+extends: train_lora.yaml
+
+run_name: toolace_full
+output_subdir: toolace_full
+
+tokenizer:
+  # ToolACE max trajectory length is <4096 tokens (per docs/TOOLACE_INTEGRATION.md).
+  # Increase from the base default (2048) to keep full multi-turn traces.
+  max_seq_length: 4096
+
+train:
+  # Full-epoch pass on the 11.3k ToolACE rows.
+  num_train_epochs: 1
+
+tracking:
+  tags: ["toolace-only", "full", "qwen3-8b"]

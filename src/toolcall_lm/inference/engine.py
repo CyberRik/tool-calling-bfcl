@@ -11,9 +11,10 @@ behind vLLM or run multiple workers.
 
 from __future__ import annotations
 
+import json
 import threading
 from dataclasses import dataclass
-from typing import Iterator
+from typing import Any, Iterator
 
 import torch
 from transformers import TextIteratorStreamer
@@ -26,6 +27,10 @@ from ..validators.json_parser import ToolCallCandidate, parse_tool_calls
 from ..validators.tool_call_validator import ValidationResult, validate_call
 
 log = get_logger(__name__)
+
+# Cache compiled FSM logit processors keyed by (tool_schema_hash, seed).
+# Avoids recompiling the same schema on every call.
+_fsm_cache: dict[tuple[str, int], Any] = {}
 
 
 @dataclass
@@ -82,9 +87,9 @@ class InferenceEngine:
             self.tokenizer, messages, tools=tools, add_generation_prompt=True
         )
         inputs = self.tokenizer(prompt, return_tensors="pt").to(self.model.device)
-        gen_kwargs = self._gen_kwargs(max_new_tokens, temperature)
 
         with self._gen_lock:
+            gen_kwargs = self._gen_kwargs(max_new_tokens, temperature, tools=tools)
             output = self.model.generate(**inputs, **gen_kwargs)
 
         completion_ids = output[0][inputs.input_ids.shape[1]:]
@@ -153,7 +158,7 @@ class InferenceEngine:
             self.tokenizer, skip_prompt=True, skip_special_tokens=True
         )
         gen_kwargs = {
-            **self._gen_kwargs(max_new_tokens, temperature),
+            **self._gen_kwargs(max_new_tokens, temperature, tools=tools),
             "streamer": streamer,
             **inputs,
         }
@@ -178,12 +183,12 @@ class InferenceEngine:
             log.exception("Generation thread failed: %s", e)
 
     # --------------------------------------------------------------- helpers
-    def _gen_kwargs(self, max_new_tokens, temperature):
+    def _gen_kwargs(self, max_new_tokens, temperature, *, tools=None):
         inf = self.cfg.inference
         max_new = max_new_tokens if max_new_tokens is not None else inf.max_new_tokens
         temp = temperature if temperature is not None else inf.temperature
         sample = inf.do_sample if temp == 0.0 else True
-        return {
+        base_kwargs = {
             "max_new_tokens": max_new,
             "do_sample": sample,
             "temperature": temp if sample else 1.0,
@@ -192,3 +197,76 @@ class InferenceEngine:
             "pad_token_id": self.tokenizer.pad_token_id,
             "eos_token_id": self.tokenizer.eos_token_id,
         }
+
+        if not inf.get("use_constrained_decoding", False):
+            return base_kwargs
+
+        return {
+            **base_kwargs,
+            "logits_processor": self._get_constrained_logits_processor(tools or []),
+        }
+
+    def _get_constrained_logits_processor(self, tools):
+        """Build or retrieve a cached logits processor for schema-constrained decoding.
+
+        Uses outlines.processors.JSONLogitsProcessor to constrain every generated
+        token to a valid state for the JSON output format:
+
+            {"name": "<tool_name>", "arguments": {...}}
+
+        Returns None if outlines is unavailable or compilation fails, so the
+        call falls back to unconstrained generation. Failed compilations are
+        cached so subsequent calls don't retry indefinitely.
+        """
+        schema_key = str(hash(json.dumps(tools, sort_keys=True, default=str)))
+        cache_key = (schema_key, self.cfg.get("seed", 42))
+
+        # Distinguish "not cached" (key absent) from "cached failure" (key → None).
+        if cache_key in _fsm_cache:
+            return _fsm_cache[cache_key]
+
+        try:
+            import outlines
+            from outlines.processors import JSONLogitsProcessor
+        except ImportError:
+            log.warning(
+                "use_constrained_decoding is true but the 'outlines' package is "
+                "not installed. Falling back to unconstrained generation. "
+                "Install with: pip install outlines"
+            )
+            _fsm_cache[cache_key] = None
+            return None
+
+        try:
+            tool_names = [
+                (tool.get("function") or tool).get("name", "")
+                for tool in tools
+            ]
+            combined_schema = {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "enum": tool_names},
+                    "arguments": {"type": "object", "additionalProperties": True},
+                },
+                "required": ["name", "arguments"],
+                "additionalProperties": False,
+            }
+            # outlines requires its own tokenizer wrapper around the HF tokenizer.
+            outlines_tokenizer = outlines.models.TransformerTokenizer(self.tokenizer)
+            processor = JSONLogitsProcessor(
+                schema=json.dumps(combined_schema),
+                tokenizer=outlines_tokenizer,
+                whitespace_pattern=r" ?",
+            )
+            _fsm_cache[cache_key] = processor
+        except Exception as e:
+            log.warning(
+                "Constrained decoding compilation failed (%s); falling back to "
+                "unconstrained generation.",
+                e,
+            )
+            _fsm_cache[cache_key] = None
+            return None
+
+        return processor
+

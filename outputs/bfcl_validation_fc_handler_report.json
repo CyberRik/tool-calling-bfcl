@@ -1,0 +1,27 @@
+{
+  "multi_turn_base": {
+    "total": 156,
+    "accuracy": 0.0,
+    "parse_success_rate": 0.0,
+    "empty_turn_model_response_rate": 0.0,
+    "force_terminated_rate": 0.01282051282051282,
+    "top_errors": {
+      "multi_turn:instance_state_mismatch": 97,
+      "multi_turn:execution_response_mismatch": 57,
+      "multi_turn:force_terminated": 2
+    }
+  },
+  "multi_turn_miss_func": {
+    "total": 158,
+    "accuracy": 0.0,
+    "parse_success_rate": 0.0,
+    "empty_turn_model_response_rate": 0.0189873417721519,
+    "force_terminated_rate": 0.10759493670886076,
+    "top_errors": {
+      "multi_turn:instance_state_mismatch": 101,
+      "multi_turn:execution_response_mismatch": 37,
+      "multi_turn:force_terminated": 17,
+      "multi_turn:empty_turn_model_response": 3
+    }
+  }
+}
