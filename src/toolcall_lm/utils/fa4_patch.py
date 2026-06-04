@@ -102,6 +102,23 @@ def fa4_attention_forward(
             "  pip install flash-attn-4[cu13] --no-build-isolation"
         ) from exc
 
+    # FA4 splits padded and varlen paths into two separate functions,
+    # matching the FA2 convention.  flash_attn_func handles the dense
+    # (no-padding) case; flash_attn_varlen_func handles unpadded sequences
+    # with cu_seqlens.  Try flash_attn.cute first, fall back to the
+    # top-level flash_attn namespace (FA2-style compat layer).
+    try:
+        from flash_attn.cute import flash_attn_varlen_func
+    except ImportError:
+        try:
+            from flash_attn import flash_attn_varlen_func  # type: ignore[no-redef]
+        except ImportError as exc2:
+            raise ImportError(
+                "Could not find flash_attn_varlen_func.  "
+                "Tried flash_attn.cute and flash_attn (top-level).  "
+                "Ensure flash-attn-4[cu13] is fully installed."
+            ) from exc2
+
     B, num_heads, S, head_dim = query.shape
     num_kv_heads = key.shape[1]
 
@@ -139,7 +156,7 @@ def fa4_attention_forward(
             softmax_scale=softmax_scale,
             window_size=window_size,
             training=module.training,
-            flash_attn_func=flash_attn_func,
+            flash_attn_varlen_func=flash_attn_varlen_func,
             query_ref=query,  # for new_zeros device/dtype
         )
     else:
@@ -172,7 +189,7 @@ def _fa4_varlen(
     softmax_scale: float,
     window_size: tuple[int, int],
     training: bool,
-    flash_attn_func,
+    flash_attn_varlen_func,
     query_ref: torch.Tensor,
 ) -> torch.Tensor:
     """Varlen path: strip padding, call FA4 varlen kernel, re-pad.
@@ -198,10 +215,12 @@ def _fa4_varlen(
     k_unpad = k.reshape(B * S, num_kv_heads, head_dim)[indices]  # (T, num_kv_heads, D)
     v_unpad = v.reshape(B * S, num_kv_heads, head_dim)[indices]  # (T, num_kv_heads, D)
 
-    # FA4 varlen kernel.
+    # FA4 varlen kernel (flash_attn_varlen_func, not flash_attn_func).
+    # flash_attn_func is the padded entry point and does not accept cu_seqlens.
+    # flash_attn_varlen_func takes (total_tokens, heads, D) + cu_seqlens.
     # GQA (num_heads != num_kv_heads) is handled natively — no repeat_kv needed.
     # cu_seqlens_q == cu_seqlens_k because this is self-attention.
-    out_unpad = flash_attn_func(
+    out_unpad = flash_attn_varlen_func(
         q_unpad,              # (T, num_heads, head_dim)
         k_unpad,              # (T, num_kv_heads, head_dim)
         v_unpad,              # (T, num_kv_heads, head_dim)
