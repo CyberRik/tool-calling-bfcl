@@ -14,8 +14,9 @@ No Airflow, Kubernetes, Prometheus, or Grafana required.
 2. [Automatic Checkpoint Resume](#2-automatic-checkpoint-resume)
 3. [Training Watchdog](#3-training-watchdog)
 4. [Failure Notifications](#4-failure-notifications)
-5. [Secrets Management](#5-secrets-management)
-6. [Failure Playbooks](#6-failure-playbooks)
+5. [Telegram Status Bot](#5-telegram-status-bot)
+6. [Secrets Management](#6-secrets-management)
+7. [Failure Playbooks](#7-failure-playbooks)
 
 ---
 
@@ -307,7 +308,230 @@ All HTTP calls run in a daemon thread — they never block the training loop.
 
 ---
 
-## 5. Secrets Management
+## 5. Telegram Status Bot
+
+Query your training run from anywhere via Telegram — no SSH required.
+The bot is **fully decoupled from training**: it runs in its own tmux session
+and survives training crashes, restarts, and reboots.
+
+### Architecture
+
+```
+tmux: statusbot                          tmux: toolcalllm-train
+─────────────────────────────            ────────────────────────────
+scripts/status_bot.py                    scripts/train.py
+  └── reads ──▶ runtime/status.json ◀── StatusCallback (writes every step)
+```
+
+Training only writes `runtime/status.json`.  The bot only reads it.
+They share no code, no threads, no sockets — only a file.
+
+### Running the status bot
+
+Start once and leave permanently:
+
+```bash
+tmux new -s statusbot
+export TELEGRAM_BOT_TOKEN="123456789:ABCDEFabcdef..."
+export TELEGRAM_CHAT_ID="1341603794"
+python scripts/status_bot.py
+# Ctrl+B D  to detach — bot keeps running
+```
+
+Re-attach any time:
+
+```bash
+tmux attach -t statusbot
+```
+
+The bot sends a startup message to Telegram when it comes online:
+
+```
+🟢 ToolCallLM Status Bot Online
+
+Monitoring: /path/to/runtime/status.json
+
+Commands:
+/status
+/health
+/ping
+```
+
+### State machine
+
+The bot computes training state from `runtime/status.json` independently —
+no training code required:
+
+| State | Condition | Indicator |
+|---|---|---|
+| ACTIVE | `updated_at` < 5 min ago | 🟢 |
+| STALE | `updated_at` 5–30 min ago | 🟡 |
+| OFFLINE | `updated_at` > 30 min ago, or file missing | ⚫ |
+| FAILED | `status.state == "failed"` | 🔴 |
+| COMPLETE | `status.state == "complete"` | ✅ |
+
+FAILED and COMPLETE always take priority over age.
+
+### Available commands
+
+#### `/ping`
+
+Verify the bot itself is alive:
+```
+🏓 pong
+```
+
+#### `/status` — ACTIVE
+
+```
+🟢 Training Active
+
+Run: `toolmind-v1`
+Step: 12543
+Loss: 0.2341
+Last checkpoint: `checkpoint-12400`
+Last update: 12 sec ago
+GPU: 74.3 / 80.0 GB (93%)
+```
+
+#### `/status` — STALE
+
+```
+🟡 Training Unresponsive
+
+Last update: 18 min ago
+
+No recent training activity detected.
+```
+
+#### `/status` — OFFLINE
+
+```
+⚫ Host Offline
+
+No status updates for 2h 14m.
+
+Last known run:
+`toolmind-v1`
+```
+
+#### `/status` — FAILED
+
+```
+🔴 Training Failed
+
+Last step: 8421
+Last checkpoint: `checkpoint-8400`
+```
+
+#### `/status` — COMPLETE
+
+```
+✅ Training Complete
+
+Run: `toolmind-v1`
+Final step: 15000
+```
+
+#### `/health`
+
+Bot self-monitoring — always answers even when training is not running:
+
+```
+💚 Status Bot Healthy
+
+Bot uptime: 3h 22m
+Status file: ✅ exists
+Last status update: 12 sec ago
+Training state: active (step 12543)
+```
+
+Or when the status file is missing:
+
+```
+💚 Status Bot Healthy
+
+Bot uptime: 3h 22m
+Status file: ❌ missing
+Last status update: never
+Training state: offline
+```
+
+#### `/help`
+
+```
+ToolCallLM Training Bot
+
+Available commands:
+/status — current training state and metrics
+/health — bot uptime and status file diagnostics
+/ping   — verify the bot is alive
+/help   — this message
+
+Read-only. No control commands are available.
+```
+
+### Periodic heartbeat
+
+Enable a "training alive" message sent to all configured channels every N hours:
+
+```yaml
+notifications:
+  enabled: true
+  daily_heartbeat: true
+  heartbeat_interval_hours: 24   # or 6, 12, etc.
+```
+
+Sample heartbeat (Telegram):
+
+```
+✅ Training Alive
+
+Run: toolmind-v1
+Step: 12000
+Loss: 0.1823
+Last checkpoint: checkpoint-12000
+Uptime: 14h 22m
+```
+
+### Status file schema
+
+`runtime/status.json` is the single source of truth for the bot:
+
+```json
+{
+  "run_name": "toolmind-v1",
+  "state": "training",
+  "global_step": 3500,
+  "latest_loss": 0.2341,
+  "start_time": "2026-06-04T08:00:00+00:00",
+  "uptime_seconds": 8100,
+  "last_checkpoint": "checkpoint-3000",
+  "last_heartbeat": "2026-06-04T10:15:00+00:00",
+  "updated_at": "2026-06-04T10:15:32+00:00",
+  "hostname": "dgx-a100-01",
+  "watchdog_active": true,
+  "notifications_enabled": true,
+  "gpu_memory_used_gb": 74.3,
+  "gpu_memory_total_gb": 80.0
+}
+```
+
+The bot uses `updated_at` (stamped on every `on_log` event) for state detection.
+The file is written atomically — the bot never reads a partial write.
+
+### Security
+
+| Property | Behaviour |
+|---|---|
+| Unauthorized chat | Silently dropped, WARNING logged, no reply sent |
+| Unknown command | Silently ignored, no reply |
+| `/stop`, `/restart`, `/shell` | Not implemented — treated as unknown |
+| Token exposure | Set via env var only — never commit to YAML |
+
+---
+
+## 6. Secrets Management
 
 **Do not commit tokens or webhook URLs to YAML files.**
 YAML configs live in version control. Even a private repo can leak secrets
@@ -405,7 +629,7 @@ are configured at all.
 
 ---
 
-## 6. Failure Playbooks
+## 7. Failure Playbooks
 
 ### SSH disconnect
 

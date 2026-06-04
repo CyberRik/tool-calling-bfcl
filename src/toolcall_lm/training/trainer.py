@@ -34,7 +34,8 @@ from ..utils.config import DotDict, resolve_path
 from ..utils.logging import get_logger, setup_logging
 from ..utils.notifier import TrainingNotifier
 from ..utils.seed import set_seed
-from .callbacks import CleanLogCallback, OverfitSanityCallback
+from ..utils.status_store import StatusStore
+from .callbacks import CleanLogCallback, OverfitSanityCallback, StatusCallback
 from .lora_config import build_bnb_config, build_lora_config
 from .tokenizer_setup import (
     extra_lora_modules_to_save,
@@ -239,6 +240,15 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
     if watchdog is not None:
         callbacks.append(watchdog.callback)
 
+    # ---- Status store + callback ----
+    # The Telegram bot (scripts/status_bot.py) reads this file independently.
+    status_store = _build_status_store(cfg)
+    status_cb = _build_status_callback(
+        cfg, status_store, notifier,
+        watchdog_active=(watchdog is not None),
+    )
+    callbacks.append(status_cb)
+
     trainer = SFTTrainer(
         model=model,
         args=sft_config,
@@ -259,6 +269,7 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
         log.info("Training complete")
     except Exception as exc:
         tb_str = _traceback_mod.format_exc()
+        status_cb.mark_failed()
         notifier.send_failure(reason=str(exc), traceback_str=tb_str)
         raise
     finally:
@@ -555,6 +566,31 @@ def _build_watchdog(cfg: DotDict, notifier: TrainingNotifier):
         poll_interval_seconds=float(wd_cfg.get("poll_interval_seconds", 60)),
         grace_period_seconds=float(grace_raw) if grace_raw is not None else None,
         notifier=notifier,
+    )
+
+
+def _build_status_store(cfg: DotDict) -> StatusStore:
+    runtime_dir = resolve_path(cfg.paths.get("runtime", "./runtime"))
+    return StatusStore(runtime_dir / "status.json")
+
+
+def _build_status_callback(
+    cfg: DotDict,
+    store: StatusStore,
+    notifier: TrainingNotifier,
+    watchdog_active: bool,
+) -> StatusCallback:
+    notif_cfg = cfg.get("notifications", DotDict({}))
+    interval_h = float(notif_cfg.get("heartbeat_interval_hours", 24))
+    heartbeat_on = bool(notif_cfg.get("daily_heartbeat", False))
+    interval_s = interval_h * 3600.0 if heartbeat_on else 0.0
+    return StatusCallback(
+        store=store,
+        notifier=notifier,
+        run_name=cfg.get("run_name", "unknown"),
+        watchdog_active=watchdog_active,
+        notifications_enabled=bool(notif_cfg.get("enabled", False)),
+        heartbeat_interval_s=interval_s,
     )
 
 

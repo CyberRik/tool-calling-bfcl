@@ -108,6 +108,16 @@ class TrainingNotifier:
             elapsed_minutes=round(elapsed_minutes, 1),
         )
 
+    def send_heartbeat(self, status: dict) -> None:
+        """Send a periodic 'training alive' notification derived from status."""
+        self._dispatch(
+            "training_heartbeat",
+            global_step=status.get("global_step"),
+            latest_loss=status.get("latest_loss"),
+            last_checkpoint=status.get("last_checkpoint"),
+            uptime_seconds=status.get("uptime_seconds"),
+        )
+
     def send_stall(self, elapsed_minutes: float) -> None:
         self._dispatch(
             "watchdog_stall",
@@ -226,6 +236,9 @@ def _format_discord(payload: dict) -> str:
     host = payload.get("hostname", "?")
     ts = payload.get("timestamp", "?")
 
+    if event == "TRAINING_HEARTBEAT":
+        return _format_discord_heartbeat(payload)
+
     lines = [f"**[{event}]** `{run}` | host: `{host}` | {ts}"]
 
     if reason := payload.get("reason"):
@@ -243,12 +256,31 @@ def _format_discord(payload: dict) -> str:
     return "\n".join(lines)[:2000]
 
 
+def _format_discord_heartbeat(payload: dict) -> str:
+    run = payload.get("run_name", "?")
+    step = payload.get("global_step", "?")
+    loss = payload.get("latest_loss")
+    ckpt = payload.get("last_checkpoint") or "—"
+    uptime_s = payload.get("uptime_seconds")
+    uptime = _fmt_uptime(uptime_s) if uptime_s is not None else "?"
+    loss_str = f"{loss:.4f}" if loss is not None else "?"
+    return (
+        f"✅ **Training Alive** | `{run}`\n"
+        f"> Step: {step}  Loss: {loss_str}\n"
+        f"> Last checkpoint: `{ckpt}`\n"
+        f"> Uptime: {uptime}"
+    )[:2000]
+
+
 def _format_telegram(payload: dict) -> str:
     """Format a payload as a Telegram message (≤4096 chars, Markdown)."""
     event = payload.get("event", "unknown").upper()
     run = payload.get("run_name", "?")
     host = payload.get("hostname", "?")
     ts = payload.get("timestamp", "?")
+
+    if event == "TRAINING_HEARTBEAT":
+        return _format_telegram_heartbeat(payload)
 
     lines = [f"*[{event}]* `{run}`", f"Host: `{host}`", f"Time: {ts}"]
 
@@ -265,3 +297,33 @@ def _format_telegram(payload: dict) -> str:
         lines.append(f"```\n{snippet}\n```")
 
     return "\n".join(lines)[:4096]
+
+
+def _format_telegram_heartbeat(payload: dict) -> str:
+    run = payload.get("run_name", "?")
+    step = payload.get("global_step", "?")
+    loss = payload.get("latest_loss")
+    ckpt = payload.get("last_checkpoint") or "—"
+    uptime_s = payload.get("uptime_seconds")
+    uptime = _fmt_uptime(uptime_s) if uptime_s is not None else "?"
+    loss_str = f"{loss:.4f}" if loss is not None else "?"
+    return (
+        f"✅ *Training Alive*\n\n"
+        f"Run: `{run}`\n"
+        f"Step: {step}\n"
+        f"Loss: {loss_str}\n"
+        f"Last checkpoint: `{ckpt}`\n"
+        f"Uptime: {uptime}"
+    )[:4096]
+
+
+def _fmt_uptime(seconds: float) -> str:
+    seconds = int(seconds)
+    d, r = divmod(seconds, 86400)
+    h, r = divmod(r, 3600)
+    m, _ = divmod(r, 60)
+    if d > 0:
+        return f"{d}d {h}h {m}m"
+    if h > 0:
+        return f"{h}h {m}m"
+    return f"{m}m"

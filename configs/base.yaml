@@ -19,6 +19,8 @@ paths:
   train_processed: ./data/train/processed
   checkpoints: ./outputs/checkpoints
   logs: ./outputs/logs
+  # Runtime status file directory — read by Telegram bot and external scripts.
+  runtime: ./runtime
 
 # ----- Model -----
 model:
@@ -116,6 +118,9 @@ notifications:
   telegram_chat_id: null
   # Recommended: set via GENERIC_WEBHOOK env var.
   generic_webhook: null
+  # Periodic "training alive" heartbeat sent to all configured channels.
+  daily_heartbeat: false
+  heartbeat_interval_hours: 24
 
 # ----- ToolACE dataset (isolated staging area - does not affect training) -----
 # This block is read ONLY by scripts/download_toolace.py and scripts/inspect_toolace.py.
