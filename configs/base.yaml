@@ -40,7 +40,7 @@ tokenizer:
   padding_side_infer: left
   # Sequence length cap applied at tokenization. Longer examples are dropped
   # (see data/dataset.py) rather than truncated, to avoid corrupting tool calls.
-  max_seq_length: 2048
+  max_seq_length: 8192
   # Reusing the existing but unused endoftext token as pad_token.
   # This avoids resizing the vocabulary and keeps embeddings frozen.
   # (Changed from "<|ft_pad|>" to save ~12GB VRAM during training)
