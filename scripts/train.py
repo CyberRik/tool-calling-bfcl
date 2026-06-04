@@ -21,10 +21,23 @@ app = typer.Typer(add_completion=False, no_args_is_help=True)
 
 
 @app.command()
-def main(config: str = typer.Option(..., "--config", "-c")):
+def main(
+    config: str = typer.Option(..., "--config", "-c"),
+    resume: str = typer.Option(
+        "auto",
+        "--resume",
+        "-r",
+        help=(
+            "Checkpoint resume mode. "
+            "'auto'/'latest': resume from the highest checkpoint-N in output_dir. "
+            "'none': always start fresh. "
+            "'<path>': resume from that specific directory."
+        ),
+    ),
+):
     setup_logging()
     cfg = apply_env_overrides(load_config(config))
-    adapter_path = run_training(cfg)
+    adapter_path = run_training(cfg, resume=resume)
     typer.echo(f"\nDone. Adapter saved to: {adapter_path}")
     typer.echo("Next: point inference.yaml's adapter_path at this directory.")
 

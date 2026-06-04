@@ -124,12 +124,50 @@ def resolve_path(path_str: str) -> Path:
     return p if p.is_absolute() else (REPO_ROOT / p).resolve()
 
 
-def apply_env_overrides(cfg: DotDict) -> DotDict:
-    """Allow a small set of env vars to override config keys.
+# Environment variables that override notification secrets.
+# Priority: env var > YAML value > null default.
+# Keys that contain tokens or webhook URLs should NOT be committed to YAML;
+# use these env vars (or a .env file) instead.
+_NOTIF_ENV_MAP: dict[str, str] = {
+    "TELEGRAM_BOT_TOKEN": "telegram_bot_token",
+    "TELEGRAM_CHAT_ID": "telegram_chat_id",
+    "DISCORD_WEBHOOK": "discord_webhook",
+    "GENERIC_WEBHOOK": "generic_webhook",
+}
 
-    Specifically: BASE_MODEL overrides cfg.model.name. This is the one knob
-    you typically want to twiddle from a job script without editing YAML.
+
+def apply_env_overrides(cfg: DotDict) -> DotDict:
+    """Apply environment variable overrides to a merged config.
+
+    Precedence (highest to lowest):
+        1. Environment variable
+        2. YAML config value
+        3. Default (null / false)
+
+    Supported overrides:
+
+        BASE_MODEL              → cfg.model.name
+        TELEGRAM_BOT_TOKEN      → cfg.notifications.telegram_bot_token
+        TELEGRAM_CHAT_ID        → cfg.notifications.telegram_chat_id
+        DISCORD_WEBHOOK         → cfg.notifications.discord_webhook
+        GENERIC_WEBHOOK         → cfg.notifications.generic_webhook
+        NOTIFICATIONS_ENABLED   → cfg.notifications.enabled  (truthy: 1/true/yes)
     """
     if env_model := os.environ.get("BASE_MODEL"):
         cfg.model.name = env_model
+
+    # Ensure notifications sub-dict exists even if absent from YAML.
+    if "notifications" not in cfg:
+        cfg["notifications"] = DotDict({})
+    notif: DotDict = cfg["notifications"]
+
+    for env_key, cfg_key in _NOTIF_ENV_MAP.items():
+        value = os.environ.get(env_key)
+        if value:  # non-empty string wins over YAML (including null)
+            notif[cfg_key] = value
+
+    enabled_str = os.environ.get("NOTIFICATIONS_ENABLED", "")
+    if enabled_str:
+        notif["enabled"] = enabled_str.strip().lower() in ("1", "true", "yes")
+
     return cfg

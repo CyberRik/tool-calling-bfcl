@@ -75,6 +75,48 @@ data:
   # Deterministic under split_seed in dataset construction.
   schema_jitter_probability: 0.5
 
+# ----- Watchdog -----
+# Detects training stalls when no logging activity is seen for too long.
+# The watchdog runs in a background daemon thread; it never touches GPU state.
+watchdog:
+  enabled: false
+  # How many minutes without a logged training step before firing.
+  stall_timeout_minutes: 30
+  # Exit the process with code 1 when a stall is detected.
+  # Uses two-phase shutdown: graceful stop attempt first, then os._exit(1).
+  fail_on_stall: false
+  # How often (in seconds) the watchdog thread wakes up to check.
+  poll_interval_seconds: 60
+  # How long (seconds) to wait for graceful stop before forcing os._exit(1).
+  # Defaults to 2x poll_interval_seconds if not set.
+  grace_period_seconds: 120
+
+# ----- Failure notifications -----
+# Optional webhook alerts on training start, complete, failure, warning, or stall.
+# All HTTP calls run in daemon threads; failures are logged at DEBUG and ignored.
+#
+# SECRET FIELDS — do NOT commit tokens or webhook URLs to YAML.
+# Use environment variables instead (they override YAML values):
+#   TELEGRAM_BOT_TOKEN   → telegram_bot_token
+#   TELEGRAM_CHAT_ID     → telegram_chat_id
+#   DISCORD_WEBHOOK      → discord_webhook
+#   GENERIC_WEBHOOK      → generic_webhook
+#   NOTIFICATIONS_ENABLED → enabled (1/true/yes)
+#
+# Enable notifications without touching YAML:
+#   export NOTIFICATIONS_ENABLED=true
+#   export TELEGRAM_BOT_TOKEN="..."
+#   export TELEGRAM_CHAT_ID="..."
+notifications:
+  enabled: false
+  # Recommended: set via DISCORD_WEBHOOK env var, not here.
+  discord_webhook: null
+  # Recommended: set via TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID env vars.
+  telegram_bot_token: null
+  telegram_chat_id: null
+  # Recommended: set via GENERIC_WEBHOOK env var.
+  generic_webhook: null
+
 # ----- ToolACE dataset (isolated staging area - does not affect training) -----
 # This block is read ONLY by scripts/download_toolace.py and scripts/inspect_toolace.py.
 # No training code reads it. Setting enabled: true here has NO effect on the

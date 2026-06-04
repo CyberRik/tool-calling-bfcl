@@ -20,7 +20,9 @@ Failure modes you'll actually hit:
 from __future__ import annotations
 
 import json
+import traceback as _traceback_mod
 from pathlib import Path
+from typing import Optional
 
 import torch
 from peft import get_peft_model, prepare_model_for_kbit_training
@@ -30,6 +32,7 @@ from trl import SFTConfig, SFTTrainer
 from ..data.dataset import build_datasets
 from ..utils.config import DotDict, resolve_path
 from ..utils.logging import get_logger, setup_logging
+from ..utils.notifier import TrainingNotifier
 from ..utils.seed import set_seed
 from .callbacks import CleanLogCallback, OverfitSanityCallback
 from .lora_config import build_bnb_config, build_lora_config
@@ -42,8 +45,17 @@ from .tokenizer_setup import (
 log = get_logger(__name__)
 
 
-def run_training(cfg: DotDict) -> Path:
-    """Run SFT and return the directory holding the saved adapter."""
+def run_training(cfg: DotDict, resume: str = "auto") -> Path:
+    """Run SFT and return the directory holding the saved adapter.
+
+    Args:
+        cfg: Merged config DotDict.
+        resume: Checkpoint resume mode.
+            "auto" / "latest" — resume from the highest-numbered checkpoint-N
+              dir in output_root if one exists and has trainer_state.json.
+            "none" — always start from scratch.
+            "<path>" — resume from that specific directory.
+    """
     paths = cfg.paths
     output_root = resolve_path(paths.checkpoints) / cfg.output_subdir
     output_root.mkdir(parents=True, exist_ok=True)
@@ -52,6 +64,9 @@ def run_training(cfg: DotDict) -> Path:
     set_seed(cfg.seed)
     _persist_resolved_config(cfg, output_root)
     _log_training_mode(cfg)
+
+    notifier = _build_notifier(cfg)
+    resume_checkpoint = _resolve_resume_checkpoint(resume, output_root)
 
     masking_cfg = cfg.get("masking", DotDict({}))
     use_response_only = masking_cfg.get("response_only", True)
@@ -219,6 +234,11 @@ def run_training(cfg: DotDict) -> Path:
     if cfg.train.overfit_single_batch:
         callbacks.append(OverfitSanityCallback())
 
+    # ---- Watchdog ----
+    watchdog = _build_watchdog(cfg, notifier)
+    if watchdog is not None:
+        callbacks.append(watchdog.callback)
+
     trainer = SFTTrainer(
         model=model,
         args=sft_config,
@@ -229,15 +249,28 @@ def run_training(cfg: DotDict) -> Path:
         callbacks=callbacks,
     )
 
-    log.info("Starting training (response_only=%s)", use_response_only)
-    trainer.train()
-    log.info("Training complete")
+    if watchdog is not None:
+        watchdog.start()
+
+    try:
+        notifier.send_start(checkpoint=resume_checkpoint)
+        log.info("Starting training (response_only=%s)", use_response_only)
+        trainer.train(resume_from_checkpoint=resume_checkpoint)
+        log.info("Training complete")
+    except Exception as exc:
+        tb_str = _traceback_mod.format_exc()
+        notifier.send_failure(reason=str(exc), traceback_str=tb_str)
+        raise
+    finally:
+        if watchdog is not None:
+            watchdog.stop()
 
     final_dir = output_root / "final"
     trainer.model.save_pretrained(final_dir)
     tokenizer.save_pretrained(final_dir)
     log.info("Saved final adapter to %s", final_dir)
 
+    notifier.send_complete(str(final_dir))
     return final_dir
 
 
@@ -371,6 +404,158 @@ def _log_training_mode(cfg: DotDict) -> None:
     log.info("  grad ckpt     : %s", train_cfg.get("gradient_checkpointing", False))
     log.info("  run name      : %s", cfg.get("run_name", "(unset)"))
     log.info("=" * 60)
+
+
+def _list_checkpoints_sorted(output_root: Path) -> list[tuple[int, Path]]:
+    """Return all checkpoint-N dirs in output_root, sorted ascending by step."""
+    candidates: list[tuple[int, Path]] = []
+    if not output_root.exists():
+        return []
+    for p in output_root.iterdir():
+        if p.is_dir() and p.name.startswith("checkpoint-"):
+            try:
+                step = int(p.name.split("-", 1)[1])
+                candidates.append((step, p))
+            except (ValueError, IndexError):
+                continue
+    candidates.sort(key=lambda t: t[0])
+    return candidates
+
+
+def _is_valid_checkpoint(ckpt: Path) -> tuple[bool, str]:
+    """Check whether a checkpoint directory is safe to resume from.
+
+    Returns (is_valid, reason_string).  Three checks are required:
+
+    1. trainer_state.json must exist, be valid JSON, and have global_step > 0.
+       Missing or corrupt → HF Trainer raises a confusing error on resume.
+    2. adapter_config.json must exist.
+       Missing → PEFT cannot attach the adapter on resume.
+    3. adapter_model.safetensors OR adapter_model.bin must exist.
+       Missing → weights were never written (interrupted mid-save).
+    """
+    state_path = ckpt / "trainer_state.json"
+    if not state_path.exists():
+        return False, "missing trainer_state.json"
+
+    try:
+        with open(state_path, encoding="utf-8") as fh:
+            state = json.load(fh)
+    except Exception as exc:
+        return False, f"trainer_state.json unreadable: {exc}"
+
+    global_step = state.get("global_step", 0)
+    if global_step <= 0:
+        return False, f"global_step={global_step!r} (not a real checkpoint)"
+
+    if not (ckpt / "adapter_config.json").exists():
+        return False, "missing adapter_config.json"
+
+    has_weights = (ckpt / "adapter_model.safetensors").exists() or (
+        ckpt / "adapter_model.bin"
+    ).exists()
+    if not has_weights:
+        return False, "missing adapter_model weights"
+
+    return True, f"step={global_step}"
+
+
+def _resolve_resume_checkpoint(
+    resume: str, output_root: Path
+) -> Optional[str]:
+    """Resolve --resume value to a path string for trainer.train(), or None.
+
+    For 'auto'/'latest': scans output_root for checkpoint-N dirs, validates
+    each (newest first), and selects the first valid one.  Falls back through
+    corrupt checkpoints rather than starting fresh unnecessarily.
+
+    Logs a table of all checkpoints with their validation results.
+    """
+    if resume in ("auto", "latest"):
+        checkpoints = _list_checkpoints_sorted(output_root)  # ascending by step
+
+        if not checkpoints:
+            log.info("[Resume] No checkpoint directories found — starting fresh")
+            return None
+
+        # Validate all checkpoints (newest first) and collect results
+        results: list[tuple[str, bool, str, bool]] = []  # (name, valid, reason, selected)
+        selected: Optional[Path] = None
+
+        for _step, ckpt in reversed(checkpoints):
+            valid, reason = _is_valid_checkpoint(ckpt)
+            is_selected = valid and selected is None
+            if is_selected:
+                selected = ckpt
+            results.append((ckpt.name, valid, reason, is_selected))
+
+        # Log the audit table (newest first = same order as results)
+        log.info("[Resume] Checkpoint audit:")
+        log.info("[Resume]   %-28s  %-6s  %-35s  %s", "Checkpoint", "Valid?", "Reason", "")
+        log.info("[Resume]   %s", "-" * 80)
+        for name, valid, reason, is_sel in results:
+            tag = "<-- SELECTED" if is_sel else ""
+            log.info(
+                "[Resume]   %-28s  %-6s  %-35s  %s",
+                name,
+                "YES" if valid else "NO",
+                reason,
+                tag,
+            )
+
+        if selected is None:
+            log.warning(
+                "[Resume] No valid checkpoint among %d candidate(s) — starting fresh",
+                len(checkpoints),
+            )
+            return None
+
+        log.info("[Resume] Resuming from: %s", selected.name)
+        return str(selected)
+
+    if resume == "none":
+        log.info("[Resume] Resume disabled — starting fresh")
+        return None
+
+    # Explicit path provided by the user
+    ckpt = Path(resume)
+    if not ckpt.exists():
+        raise FileNotFoundError(f"[Resume] Specified checkpoint not found: {ckpt}")
+    valid, reason = _is_valid_checkpoint(ckpt)
+    if not valid:
+        raise ValueError(
+            f"[Resume] Specified checkpoint failed validation: {reason} ({ckpt})"
+        )
+    log.info("[Resume] Resuming from specified checkpoint: %s (%s)", ckpt, reason)
+    return str(ckpt)
+
+
+def _build_notifier(cfg: DotDict) -> TrainingNotifier:
+    notif_cfg = cfg.get("notifications", DotDict({}))
+    return TrainingNotifier(
+        run_name=cfg.get("run_name", "unknown"),
+        discord_webhook=notif_cfg.get("discord_webhook") or None,
+        telegram_bot_token=notif_cfg.get("telegram_bot_token") or None,
+        telegram_chat_id=str(notif_cfg.get("telegram_chat_id") or "") or None,
+        generic_webhook=notif_cfg.get("generic_webhook") or None,
+        enabled=bool(notif_cfg.get("enabled", False)),
+    )
+
+
+def _build_watchdog(cfg: DotDict, notifier: TrainingNotifier):
+    """Return a TrainingWatchdog if enabled in config, else None."""
+    wd_cfg = cfg.get("watchdog", DotDict({}))
+    if not wd_cfg.get("enabled", False):
+        return None
+    from .watchdog import TrainingWatchdog
+    grace_raw = wd_cfg.get("grace_period_seconds")
+    return TrainingWatchdog(
+        stall_timeout_minutes=float(wd_cfg.get("stall_timeout_minutes", 30)),
+        fail_on_stall=bool(wd_cfg.get("fail_on_stall", False)),
+        poll_interval_seconds=float(wd_cfg.get("poll_interval_seconds", 60)),
+        grace_period_seconds=float(grace_raw) if grace_raw is not None else None,
+        notifier=notifier,
+    )
 
 
 def _persist_resolved_config(cfg: DotDict, output_dir: Path) -> None:
