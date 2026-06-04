@@ -25,11 +25,17 @@ quantization:
 
 # ---------- BF16-specific optimization ----------
 train:
-  per_device_train_batch_size: 2
-  per_device_eval_batch_size: 2
-  gradient_accumulation_steps: 8     # effective batch = 16
+  # Optimized for 128GB+ GB10 Blackwell GPU. Maximizes SM occupancy and Tensor Core saturation.
+  per_device_train_batch_size: 16
+  per_device_eval_batch_size: 16
+  gradient_accumulation_steps: 1     # effective batch = 16
+  
+  # Fused optimizer and compilation for massive throughput gains
+  optim: adamw_torch_fused
+  torch_compile: true
+  group_by_length: true              # Minimizes dataloader padding waste
+  
   learning_rate: 2.0e-4
-  optim: adamw_torch
   max_grad_norm: 1.0
   load_best_model_at_end: true       # BF16 reload is fast and cheap
 

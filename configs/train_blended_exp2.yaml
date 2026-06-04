@@ -34,13 +34,16 @@ train:
   num_train_epochs: 1
   # Removed max_steps to allow full epoch traversal on the larger dataset
   per_device_train_batch_size: 1
-  per_device_eval_batch_size: 1
+  per_device_eval_batch_size: 1       # Escalated evaluation throughput
+
+
   gradient_accumulation_steps: 32
   learning_rate: 2.0e-4
   lr_scheduler_type: cosine
   warmup_ratio: 0.03
   weight_decay: 0.0
-  optim: adamw_torch
+  optim: adamw_torch_fused
+  # optim: paged_adamw_8bit
   bf16: true
   fp16: false
   gradient_checkpointing: true
@@ -48,9 +51,11 @@ train:
 
   logging_steps: 10
   eval_strategy: steps
-  eval_steps: 500
+  eval_steps: 100
+  eval_accumulation_steps: 4            # Forces logit un-stacking to prevent memory exhaustion
+
   save_strategy: steps
-  save_steps: 500
+  save_steps: 200
   save_total_limit: 4
   load_best_model_at_end: true
   metric_for_best_model: eval_loss
@@ -60,9 +65,9 @@ train:
   seed: 42
   dataloader_num_workers: 8
   overfit_single_batch: false
-  packing: true
+
 
 tracking:
   use_wandb: true
   project: toolcall_lm
-  tags: ["blended", "xlam+toolace", "exp2", "qwen3-8b", "schema-dropout","flashAttension"]
+  tags: ["blended", "xlam+toolace", "exp2", "qwen3-8b", "schema-dropout","sdpa"]
