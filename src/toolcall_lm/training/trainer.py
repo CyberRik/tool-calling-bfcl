@@ -148,11 +148,30 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
     dtype = getattr(torch, cfg.model.dtype) if bnb_config is None else None
 
     log.info("Loading base model: %s", cfg.model.name)
-    
+
+    # ------------------------------------------------------------------
+    # FA4 monkeypatch — must run before from_pretrained() so that the
+    # three HF registries are populated before PreTrainedModel.__init__
+    # validates attn_implementation and calls lazy_import_flash_attention.
+    #
+    # Opt-in: only activated when the YAML model section contains
+    #   attn_implementation: flash_attention_4
+    # Any other value (sdpa, flash_attention_2, etc.) is passed through
+    # to from_pretrained unchanged and this block is a no-op.
+    # ------------------------------------------------------------------
+    _requested_attn_impl = cfg.model.get("attn_implementation", "")
+    if _requested_attn_impl == "flash_attention_4":
+        from ..utils.fa4_patch import apply_fa4_monkeypatch
+        apply_fa4_monkeypatch()
+        log.info(
+            "FA4 monkeypatch applied — loading model with "
+            "attn_implementation='flash_attention_4'"
+        )
+
     import inspect
     valid_model_keys = set(inspect.signature(AutoModelForCausalLM.from_pretrained).parameters.keys())
     # from_pretrained kwargs accept **kwargs that are passed to config or model
-    # So we don't strictly filter them by signature. However, to be safe we pass explicitly 
+    # So we don't strictly filter them by signature. However, to be safe we pass explicitly
     # and then unpack remaining cfg.model keys as kwargs.
     model_kwargs = {
         "pretrained_model_name_or_path": cfg.model.name,
@@ -160,10 +179,10 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
         "torch_dtype": dtype,
         "device_map": {"": 0},
     }
-    
+
     # Pre-defined keys that are handled explicitly above or shouldn't be passed blindly
     handled_model_keys = {"name", "dtype"}
-    
+
     for k, v in cfg.model.items():
         if k not in handled_model_keys:
             model_kwargs[k] = v
