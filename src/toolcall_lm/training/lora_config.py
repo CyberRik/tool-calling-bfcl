@@ -15,23 +15,35 @@ from peft import LoraConfig, TaskType
 
 def build_lora_config(lora_cfg: dict[str, Any]) -> LoraConfig:
     """Construct a PEFT LoraConfig from the YAML `lora:` block."""
-    modules_to_save = lora_cfg.get("modules_to_save")
-    kwargs: dict[str, Any] = {
-
-        "r": lora_cfg["r"],
-
-        "lora_alpha": lora_cfg["alpha"],
-
-        "lora_dropout": lora_cfg["dropout"],
-
-        "bias": lora_cfg.get("bias", "none"),
-
-        "target_modules": list(lora_cfg["target_modules"]),
-
-        "task_type": TaskType[lora_cfg.get("task_type", "CAUSAL_LM")],
+    import inspect
+    valid_lora_keys = set(inspect.signature(LoraConfig.__init__).parameters.keys())
+    
+    kwargs: dict[str, Any] = {}
+    
+    # Map our custom short-names to HF LoraConfig keys
+    mapping = {
+        "alpha": "lora_alpha",
+        "dropout": "lora_dropout",
     }
-    if modules_to_save:
-        kwargs["modules_to_save"] = list(modules_to_save)
+    
+    for k, v in lora_cfg.items():
+        mapped_k = mapping.get(k, k)
+        
+        if mapped_k in valid_lora_keys:
+            if mapped_k == "target_modules" and isinstance(v, (list, tuple)):
+                kwargs[mapped_k] = list(v)
+            elif mapped_k == "modules_to_save" and isinstance(v, (list, tuple)):
+                kwargs[mapped_k] = list(v)
+            elif mapped_k == "task_type":
+                kwargs[mapped_k] = TaskType[v]
+            else:
+                kwargs[mapped_k] = v
+                
+    # Ensure defaults are set if missing from config
+    if "bias" not in kwargs:
+        kwargs["bias"] = "none"
+    if "task_type" not in kwargs:
+        kwargs["task_type"] = TaskType["CAUSAL_LM"]
         
     return LoraConfig(**kwargs)
 

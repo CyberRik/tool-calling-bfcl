@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Optional
 
 import torch
+torch.set_float32_matmul_precision("high") 
 from peft import get_peft_model, prepare_model_for_kbit_training
 from transformers import AutoModelForCausalLM, DataCollatorForSeq2Seq
 from trl import SFTConfig, SFTTrainer
@@ -112,20 +113,24 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
             "Otherwise run `python scripts/preprocess_data.py`."
         )
 
-    train_ds, val_ds = build_datasets(
-        processed_path=processed_file,
-        tokenizer=tokenizer,
-        max_seq_length=cfg.tokenizer.max_seq_length,
-        val_fraction=cfg.data.val_fraction,
-        split_seed=cfg.data.split_seed,
-        drop_overlong=cfg.data.drop_overlong,
-        max_train_examples=cfg.data.get("max_train_examples"),
-        max_val_examples=cfg.data.get("max_val_examples"),
-        chat_template=training_template,
-        response_only=use_response_only,
-        schema_jitter_probability=cfg.data.get("schema_jitter_probability", 0.0),
-        schema_dropout_prob=cfg.data.get("schema_dropout_prob", 0.15),
-    )
+    dataset_kwargs = {
+        "processed_path": processed_file,
+        "tokenizer": tokenizer,
+        "max_seq_length": cfg.tokenizer.max_seq_length,
+        "chat_template": training_template,
+        "response_only": use_response_only,
+    }
+    
+    # Dynamically map cfg.data arguments
+    import inspect
+    from ..data.dataset import build_datasets
+    valid_dataset_keys = set(inspect.signature(build_datasets).parameters.keys())
+    
+    for k, v in cfg.data.items():
+        if k in valid_dataset_keys and k not in dataset_kwargs:
+            dataset_kwargs[k] = v
+            
+    train_ds, val_ds = build_datasets(**dataset_kwargs)
 
     _log_phase1_dataset_stats(processed_file, train_ds, val_ds)
 
@@ -143,14 +148,27 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
     dtype = getattr(torch, cfg.model.dtype) if bnb_config is None else None
 
     log.info("Loading base model: %s", cfg.model.name)
-    model = AutoModelForCausalLM.from_pretrained(
-        cfg.model.name,
-        quantization_config=bnb_config,
-        torch_dtype=dtype,
-        attn_implementation=cfg.model.attn_implementation,
-        device_map="auto",
-        trust_remote_code=cfg.model.trust_remote_code,
-    )
+    
+    import inspect
+    valid_model_keys = set(inspect.signature(AutoModelForCausalLM.from_pretrained).parameters.keys())
+    # from_pretrained kwargs accept **kwargs that are passed to config or model
+    # So we don't strictly filter them by signature. However, to be safe we pass explicitly 
+    # and then unpack remaining cfg.model keys as kwargs.
+    model_kwargs = {
+        "pretrained_model_name_or_path": cfg.model.name,
+        "quantization_config": bnb_config,
+        "torch_dtype": dtype,
+        "device_map": {"": 0},
+    }
+    
+    # Pre-defined keys that are handled explicitly above or shouldn't be passed blindly
+    handled_model_keys = {"name", "dtype"}
+    
+    for k, v in cfg.model.items():
+        if k not in handled_model_keys:
+            model_kwargs[k] = v
+
+    model = AutoModelForCausalLM.from_pretrained(**model_kwargs)
 
     if use_response_only:
         resize_model_embeddings(model, tokenizer)
@@ -181,45 +199,43 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
         max_steps = 20
         log.info("OVERFIT MODE: capping max_steps=20 (override with train.max_steps)")
 
-    sft_config = SFTConfig(
-        output_dir=str(output_root),
-        run_name=cfg.run_name,
-        num_train_epochs=cfg.train.num_train_epochs,
-        max_steps=max_steps,
-        per_device_train_batch_size=cfg.train.per_device_train_batch_size,
-        per_device_eval_batch_size=cfg.train.per_device_eval_batch_size,
-        gradient_accumulation_steps=cfg.train.gradient_accumulation_steps,
-        learning_rate=cfg.train.learning_rate,
-        lr_scheduler_type=cfg.train.lr_scheduler_type,
-        warmup_ratio=cfg.train.warmup_ratio,
-        weight_decay=cfg.train.weight_decay,
-        optim=cfg.train.optim,
-        bf16=cfg.train.bf16,
-        fp16=cfg.train.fp16,
-        gradient_checkpointing=cfg.train.gradient_checkpointing,
-        # use_reentrant=False is required for stability with PEFT + SDPA on
-        # PyTorch >= 2.0. The default (True) causes silent gradient errors
-        # with activation checkpointing when SDPA is the attention backend.
-        gradient_checkpointing_kwargs={"use_reentrant": False},
-        max_grad_norm=cfg.train.max_grad_norm,
-        logging_steps=cfg.train.logging_steps,
-        eval_strategy=cfg.train.eval_strategy,
-        eval_steps=cfg.train.get("eval_steps"),
-        save_strategy=cfg.train.save_strategy,
-        save_steps=cfg.train.get("save_steps"),
-        save_total_limit=cfg.train.save_total_limit,
-        load_best_model_at_end=cfg.train.load_best_model_at_end,
-        metric_for_best_model=cfg.train.metric_for_best_model,
-        greater_is_better=cfg.train.greater_is_better,
-        report_to=list(cfg.train.report_to),
-        seed=cfg.train.seed,
-        dataloader_num_workers=cfg.train.dataloader_num_workers,
-        max_length=cfg.tokenizer.max_seq_length,
-        completion_only_loss=False,
-        assistant_only_loss=False,
-        packing=False,
-        dataset_kwargs={"skip_prepare_dataset": True},
-    )
+    import inspect
+    valid_sft_keys = set(inspect.signature(SFTConfig.__init__).parameters.keys())
+    
+    sft_kwargs = {
+        "output_dir": str(output_root),
+        "run_name": cfg.get("run_name"),
+        "max_steps": max_steps,
+        "max_length": cfg.tokenizer.max_seq_length,
+        "gradient_checkpointing_kwargs": {"use_reentrant": False},
+        "completion_only_loss": False,
+        "assistant_only_loss": False,
+        "packing": False,
+        "dataset_kwargs": {"skip_prepare_dataset": True},
+    }
+    
+    # Dynamically inject all remaining valid HF kwargs from cfg.train
+    for k, v in cfg.train.items():
+        # Handle custom keys that shouldn't go to HF
+        if k in ["overfit_single_batch"]:
+            continue
+            
+        # Legacy mapping for transformers >= 5.x
+        if k == "group_by_length":
+            if v and "train_sampling_strategy" not in sft_kwargs:
+                sft_kwargs["train_sampling_strategy"] = "group_by_length"
+            continue
+            
+        if k in valid_sft_keys:
+            # Special case for lists (like report_to)
+            if k == "report_to" and isinstance(v, list):
+                sft_kwargs[k] = list(v)
+            else:
+                sft_kwargs[k] = v
+        else:
+            log.warning(f"YAML config train.{k} is not a valid SFTConfig parameter; ignoring.")
+
+    sft_config = SFTConfig(**sft_kwargs)
 
     # DataCollatorForSeq2Seq pads input_ids with pad_token_id and pads labels
     # with -100, so padding positions never contribute to the loss. This is

@@ -23,7 +23,7 @@ model:
   # Merged blended_exp2 model (full weights, not adapter-only).
   # Using the merged copy because AutoModelForCausalLM.from_pretrained() cannot
   # load the adapter-only checkpoint at outputs/checkpoints/blended_exp2/final.
-  name: /home/team-a/Desktop/ToolCallLM_finetune/ToolCallLM/outputs/merged_qwen3_blended_exp2
+  name: /home/team-a/Desktop/ToolCallLM_finetune/ToolCallLM/outputs/merged_qwen3_blended_exp2_1
 
 tokenizer:
   # Raise limit so long ToolMind multi-turn trajectories are not truncated.
@@ -33,6 +33,7 @@ tokenizer:
 train:
   learning_rate: 5.0e-5
   warmup_ratio: 0.05
+  torch_compile: false
 
 data:
   # Explicit file path — trainer.py will use this instead of the default
@@ -44,7 +45,7 @@ data:
 tracking:
   use_wandb: true
   project: toolcall_lm
-  tags: ["toolmind", "blended", "xlam+toolace+toolmind", "qwen3-8b", "schema-dropout"]
+  tags: ["toolmind", "sdpa", "xlam+toolace+toolmind", "qwen3-8b", "schema-dropout"]
 
 # ※ recap: Six launch-preparation files were created and two bugs fixed so training can start immediately once the ToolACE+xLAM checkpoint is ready. Fill in  model.name in configs/train_toolmind.yaml, then run validate_checkpoint.py, smoke_test.py, and train.py.
 # -----------------------------------------------------------------------------
