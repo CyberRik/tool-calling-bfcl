@@ -1,6 +1,0 @@
-Experiment,Overall BFCL,Single-Turn Avg,Multi-Turn Avg
-EXP-0A Baseline (multi-turn),7.20%,0.00%,32.00%
-EXP-0B Baseline (long-context),N/A,N/A,25.00%
-EXP-1 xLAM-only,18.94%,85.95%,0.25%
-EXP-2 Blended ToolACE+xLAM,25.48%,86.63%,19.50%
-EXP-3 ToolMind,UNKNOWN,UNKNOWN,UNKNOWN

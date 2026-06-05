@@ -1,6 +1,11 @@
-Experiment,Overall BFCL,Single-Turn Avg,Multi-Turn Avg
-EXP-0A Baseline (multi-turn),7.20%,0.00%,32.00%
-EXP-0B Baseline (long-context),N/A,N/A,25.00%
-EXP-1 xLAM-only,18.94%,85.95%,0.25%
-EXP-2 Blended ToolACE+xLAM,25.48%,86.63%,19.50%
-EXP-3 ToolMind,UNKNOWN,UNKNOWN,UNKNOWN
+Experiment,Overall BFCL,Single-Turn Avg,Multi-Turn Avg,Notes
+EXP-0A Baseline (multi-turn),7.20%,0.00%,32.00%,Source: bfcl_metrics_baseline_new (3-cat avg: base/miss_func/miss_param)
+EXP-0B Baseline (long-context),N/A,N/A,25.00%,Source: bfcl_metrics_baseline_new_multi_turn_long_context
+EXP-1 xLAM-only,18.94%,85.95%,0.25%,Source: bfcl_metrics_fintuned_onlyXLAM + multiturn
+EXP-2 Early pre-format-fix,13.97%,59.96%,N/A (not eval'd),Source: bfcl_metrics_blended_exp2 — pre-fix template; single-turn only
+EXP-2 blended_exp2_all partial,UNSCORED,UNSCORED,UNSCORED,"bfcl_results_blended_exp2_all — partial run; 165/200 base + 19/200 long_context; <tool_call> XML format; no metrics dir; ABANDONED"
+EXP-2 Multi-Turn Early (post-blend pre-fix),N/A,N/A,0.88%,Source: bfcl_metrics_blended_exp2_multiturn — all 4 cats evaluated; still pre-format-fix template
+EXP-2 FC-Handler partial,3.23% (partial),0.00% (single not eval'd),21.50% (2-cat),Source: bfcl_metrics_blended_exp2_fc_handler — base:22% + miss_func:21% only; partial run
+EXP-2 Single-Turn Final,N/A,87.99%,N/A,Source: bfcl_metrics_blended_exp2_single — post-fix single-turn only; live_relevance:100%
+EXP-2 AUTHORITATIVE (blended_1_all),25.48%,86.63%,19.50%,Source: bfcl_metrics_blended_exp2_1_all — full 12-category eval; AUTHORITATIVE
+EXP-3 ToolMind,UNKNOWN,UNKNOWN,UNKNOWN,Config defined — BFCL eval pending
