@@ -102,6 +102,9 @@ def analyze_results(
             total += 1
             example_id = str(row.get("id") or row.get("idx") or "")
 
+            # Annotate with source file so _classify_row_v2 can use category context.
+            row["_source_file"] = f.name
+
             # V2 classification (FailureRecord list)
             failure_records = _classify_row_v2(row)
 
@@ -227,10 +230,17 @@ def _classify_row_v2(row: dict) -> list[FailureRecord]:
     candidates = parse_tool_calls(raw)
     expected = _get_expected(row)
 
+    # BFCL irrelevance/live_relevance categories expect NO tool call — a missing
+    # call is correct behavior there, not a failure.
+    source_file = row.get("_source_file", "").lower()
+    is_no_call_expected = bool(re.search(r"irrelevance|live_relevance", source_file))
+
     records: list[FailureRecord] = []
 
     if not candidates:
         # Model produced text but no parseable call.
+        if is_no_call_expected:
+            return []   # correct: refusal category, no call is the right answer
         if expected and _expected_is_refusal(expected):
             return []   # correct: the model correctly refused
         records.append(FailureRecord(
@@ -270,76 +280,82 @@ def _classify_row_v2(row: dict) -> list[FailureRecord]:
         return records
 
     # Schema / semantic checks on each successfully parsed candidate.
+    # BFCL result files (e.g. BFCL_v4_parallel_result.json) only contain
+    # {id, result, latency, ...} — the 'function' schema field is absent.
+    # Without schemas, validate_call marks every named tool as hallucinated,
+    # producing ~90% false-positive tool_hallucination counts on a well-trained
+    # model. Skip schema checks entirely when no tool specs are available.
     expected_calls = _normalize_expected_calls(expected)
     available_tools = row.get("function") or row.get("functions") or []
     tools = _wrap_tools(available_tools)
 
     seen_cats: set[str] = set()
 
-    for c in candidates:
-        if c.parsed is None:
-            continue
-        match = _best_expected_match(c.parsed, expected_calls)
-        expected_name = match["name"] if match else None
-        v = validate_call(c, tools, expected_tool_name=expected_name)
-
-        for v_cat, v_msg in zip(v.categories, v.messages):
-            if v_cat in seen_cats:
+    if tools:
+        for c in candidates:
+            if c.parsed is None:
                 continue
-            seen_cats.add(v_cat)
+            match = _best_expected_match(c.parsed, expected_calls)
+            expected_name = match["name"] if match else None
+            v = validate_call(c, tools, expected_tool_name=expected_name)
 
-            # Map V1 validator category → V2 FailureCategory with richer context.
-            if v_cat == "wrong_tool":
-                if v.hallucinated_tool_name is not None:
-                    # The tool was not in the available list at all.
-                    fc = FailureCategory.TOOL_HALLUCINATION
-                    tool_name = v.hallucinated_tool_name
+            for v_cat, v_msg in zip(v.categories, v.messages):
+                if v_cat in seen_cats:
+                    continue
+                seen_cats.add(v_cat)
+
+                # Map V1 validator category → V2 FailureCategory with richer context.
+                if v_cat == "wrong_tool":
+                    if v.hallucinated_tool_name is not None:
+                        # The tool was not in the available list at all.
+                        fc = FailureCategory.TOOL_HALLUCINATION
+                        tool_name = v.hallucinated_tool_name
+                    else:
+                        fc = FailureCategory.WRONG_TOOL
+                        tool_name = c.parsed["name"]
+                    records.append(FailureRecord(
+                        category=fc,
+                        detail=v_msg,
+                        tool_name=tool_name,
+                        parser_strategy=c.strategy_used,
+                    ))
+                elif v_cat == "missing_arguments":
+                    records.append(FailureRecord(
+                        category=FailureCategory.MISSING_ARGUMENTS,
+                        detail=v_msg,
+                        tool_name=v.normalized_tool_name or c.parsed["name"],
+                        field_path=_extract_field_path(v_msg),
+                        parser_strategy=c.strategy_used,
+                    ))
+                elif v_cat == "hallucinated_arguments":
+                    records.append(FailureRecord(
+                        category=FailureCategory.ARGUMENT_DRIFT,
+                        detail=v_msg,
+                        tool_name=v.normalized_tool_name or c.parsed["name"],
+                        field_path=_extract_field_path(v_msg),
+                        parser_strategy=c.strategy_used,
+                    ))
+                elif v_cat == "type_mismatch":
+                    records.append(FailureRecord(
+                        category=FailureCategory.TYPE_MISMATCH,
+                        detail=v_msg,
+                        tool_name=v.normalized_tool_name or c.parsed["name"],
+                        field_path=_extract_field_path(v_msg),
+                        parser_strategy=c.strategy_used,
+                    ))
+                elif v_cat == "invalid_json":
+                    records.append(FailureRecord(
+                        category=FailureCategory.MALFORMED_JSON,
+                        detail=v_msg,
+                        parser_strategy=c.strategy_used,
+                    ))
                 else:
-                    fc = FailureCategory.WRONG_TOOL
-                    tool_name = c.parsed["name"]
-                records.append(FailureRecord(
-                    category=fc,
-                    detail=v_msg,
-                    tool_name=tool_name,
-                    parser_strategy=c.strategy_used,
-                ))
-            elif v_cat == "missing_arguments":
-                records.append(FailureRecord(
-                    category=FailureCategory.MISSING_ARGUMENTS,
-                    detail=v_msg,
-                    tool_name=v.normalized_tool_name or c.parsed["name"],
-                    field_path=_extract_field_path(v_msg),
-                    parser_strategy=c.strategy_used,
-                ))
-            elif v_cat == "hallucinated_arguments":
-                records.append(FailureRecord(
-                    category=FailureCategory.ARGUMENT_DRIFT,
-                    detail=v_msg,
-                    tool_name=v.normalized_tool_name or c.parsed["name"],
-                    field_path=_extract_field_path(v_msg),
-                    parser_strategy=c.strategy_used,
-                ))
-            elif v_cat == "type_mismatch":
-                records.append(FailureRecord(
-                    category=FailureCategory.TYPE_MISMATCH,
-                    detail=v_msg,
-                    tool_name=v.normalized_tool_name or c.parsed["name"],
-                    field_path=_extract_field_path(v_msg),
-                    parser_strategy=c.strategy_used,
-                ))
-            elif v_cat == "invalid_json":
-                records.append(FailureRecord(
-                    category=FailureCategory.MALFORMED_JSON,
-                    detail=v_msg,
-                    parser_strategy=c.strategy_used,
-                ))
-            else:
-                # Unknown V1 category — preserve as UNKNOWN.
-                records.append(FailureRecord(
-                    category=FailureCategory.UNKNOWN,
-                    detail=f"{v_cat}: {v_msg}",
-                    parser_strategy=c.strategy_used,
-                ))
+                    # Unknown V1 category — preserve as UNKNOWN.
+                    records.append(FailureRecord(
+                        category=FailureCategory.UNKNOWN,
+                        detail=f"{v_cat}: {v_msg}",
+                        parser_strategy=c.strategy_used,
+                    ))
 
     # Heuristic: if the model wrapped its call in long prose → FORMAT_DRIFT.
     if _has_unnecessary_prose(raw):
