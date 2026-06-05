@@ -29,7 +29,7 @@ model:
   # dtype for non-quantized loads: "bfloat16" on Blackwell, "float16" elsewhere.
   dtype: bfloat16
   # attn_implementation: "sdpa" works everywhere; "flash_attention_2" 
-  attn_implementation: flash_attention_3
+  attn_implementation: flash_attention_4
   # Trust remote code is required for some chat templates (Qwen included).
   trust_remote_code: true
 
