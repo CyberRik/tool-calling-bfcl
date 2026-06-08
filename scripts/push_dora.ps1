@@ -8,6 +8,20 @@
 #   Push-Dora -GpuOnly
 #   Push-Dora -GitOnly -Message "docs only on github"
 #   Push-Dora -FullSync
+#
+# GitHub "Repository not found":
+#   - Repo is private/deleted, or Windows git is not logged into GitHub.
+#   - Fix: git remote set-url origin https://github.com/YOUR_USER/ToolCallLM.git
+#   - Then sign in via Git Credential Manager (browser) or use SSH:
+#     git remote set-url origin git@github.com:YOUR_USER/ToolCallLM.git
+#   GPU sync still runs even if GitHub push fails.
+
+function Set-DoraOrigin {
+    param([Parameter(Mandatory = $true)][string]$Url)
+    git remote set-url origin $Url
+    Write-Host "origin -> $Url"
+    git remote -v
+}
 
 function Push-Dora {
     [CmdletBinding()]
@@ -31,6 +45,8 @@ function Push-Dora {
             return
         }
 
+        $gitPushFailed = $false
+
         if (-not $GpuOnly) {
             $status = git status --porcelain
             if ($status -and $Message) {
@@ -45,11 +61,21 @@ function Push-Dora {
             $ahead = git rev-list --count origin/dora..HEAD 2>$null
             if ($LASTEXITCODE -eq 0 -and [int]$ahead -gt 0) {
                 Write-Host "Pushing to origin/dora ..."
-                git push -u origin dora
-                if ($LASTEXITCODE -ne 0) { return }
+                git push -u origin dora 2>&1 | ForEach-Object { Write-Host $_ }
+                if ($LASTEXITCODE -ne 0) {
+                    $gitPushFailed = $true
+                    Write-Warning @"
+GitHub push failed (commit is saved locally).
+Common fixes:
+  1. Set your fork URL:  Set-DoraOrigin 'https://github.com/YOUR_USER/ToolCallLM.git'
+  2. Sign in when Git Credential Manager prompts (private repo access).
+  3. Or use SSH:         Set-DoraOrigin 'git@github.com:YOUR_USER/ToolCallLM.git'
+Continuing with GPU sync ...
+"@
+                }
             }
             elseif (-not $status) {
-                Write-Host "Git: up to date with origin/dora"
+                Write-Host "Git: up to date with origin/dora (or nothing new to push)."
             }
         }
 
@@ -59,6 +85,9 @@ function Push-Dora {
                 $pushArgs += "--all"
             }
             python @pushArgs
+            if ($gitPushFailed) {
+                Write-Host "Local commit + GPU sync OK. GitHub push still pending."
+            }
         }
     }
     finally {
@@ -69,4 +98,4 @@ function Push-Dora {
 Write-Host "Push-Dora loaded. Branch: dora -> origin/dora + GPU sync."
 Write-Host "  Push-Dora -Message 'your commit message'"
 Write-Host "  Push-Dora -GpuOnly"
-Write-Host "  Push-Dora -GitOnly -Message '...'"
+Write-Host "  Set-DoraOrigin 'https://github.com/YOUR_USER/ToolCallLM.git'"

@@ -75,8 +75,22 @@ def collect_all_files() -> list[Path]:
     return sorted(out)
 
 
-def collect_changed_files() -> list[Path]:
-    """Return repo-relative paths that differ from HEAD (modified, added, untracked)."""
+def _paths_from_git_output(text: str) -> list[Path]:
+    rels: set[Path] = set()
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        rel = Path(line)
+        if should_skip(rel):
+            continue
+        if (LOCAL_ROOT / rel).is_file():
+            rels.add(rel)
+    return sorted(rels)
+
+
+def collect_worktree_files() -> list[Path]:
+    """Uncommitted changes: modified, added, untracked."""
     result = subprocess.run(
         ["git", "status", "--porcelain", "-uall"],
         cwd=LOCAL_ROOT,
@@ -89,18 +103,38 @@ def collect_changed_files() -> list[Path]:
         if len(line) < 4:
             continue
         path_str = line[3:].strip()
-        # Renames: "old -> new"
         if " -> " in path_str:
             path_str = path_str.split(" -> ", 1)[1]
         rel = Path(path_str)
-        if rel.is_dir():
+        if rel.is_dir() or should_skip(rel):
             continue
-        if should_skip(rel):
-            continue
-        local = LOCAL_ROOT / rel
-        if local.is_file():
+        if (LOCAL_ROOT / rel).is_file():
             rels.add(rel)
     return sorted(rels)
+
+
+def collect_unpushed_files(upstream: str) -> list[Path]:
+    """Files touched in local commits not yet on upstream (e.g. origin/dora)."""
+    result = subprocess.run(
+        ["git", "diff", "--name-only", f"{upstream}..HEAD"],
+        cwd=LOCAL_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return []
+    return _paths_from_git_output(result.stdout)
+
+
+def collect_sync_files(upstream: str = "origin/dora") -> list[Path]:
+    """Worktree changes plus files in commits ahead of upstream."""
+    rels = set(collect_worktree_files()) | set(collect_unpushed_files(upstream))
+    return sorted(rels)
+
+
+def collect_changed_files() -> list[Path]:
+    """Alias for worktree-only changes (legacy)."""
+    return collect_worktree_files()
 
 
 def sync_files(files: list[Path]) -> int:
@@ -147,6 +181,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default="",
         help="Require current git branch (e.g. dora). Exit if mismatch.",
     )
+    parser.add_argument(
+        "--upstream",
+        default="origin/dora",
+        help="Compare unpushed commits against this ref (default: origin/dora).",
+    )
     return parser.parse_args(argv)
 
 
@@ -165,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.all:
         files = collect_all_files()
     else:
-        files = collect_changed_files()
+        files = collect_sync_files(args.upstream)
 
     return sync_files(files)
 
