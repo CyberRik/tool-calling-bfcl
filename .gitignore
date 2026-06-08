@@ -11,6 +11,7 @@ venv/
 node_modules/
 .env
 .hf_cache/
+data/
 data/train/processed/train.jsonl
 data/train/processed/train_with_toolmind_10k.jsonl
 data/train/processed/toolmind_10k.jsonl
