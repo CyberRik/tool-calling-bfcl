@@ -206,7 +206,7 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
         lora_cfg["modules_to_save"] = extra_modules
         log.info("LoRA modules_to_save extended for new pad token: %s", extra_modules)
 
-    lora_config = build_lora_config(lora_cfg)
+    lora_config = build_lora_config(lora_cfg, quant_cfg=dict(cfg.quantization))
     model = get_peft_model(model, lora_config)
     model.print_trainable_parameters()
     _log_trainable_params(model)
