@@ -9,7 +9,7 @@ start_time = time.time()
 
 try:
     # 2. Initialize vLLM. If you have multiple GPUs, add tensor_parallel_size=N
-    llm = LLM(model=MODEL_PATH, quantization="awq")
+    llm = LLM(model=MODEL_PATH, quantization="awq", gpu_memory_utilization=0.85)
     print(f"Model loaded successfully in {time.time() - start_time:.2f} seconds.")
     
     # 3. Define a simple test prompt

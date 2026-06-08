@@ -1,0 +1,46 @@
+# =============================================================================
+# eval_taubench.yaml — TauBench evaluation configuration
+# =============================================================================
+# Used as reference config by scripts/run_taubench_eval.py.
+# All keys can be overridden via CLI flags.
+#
+# Run the full retail baseline:
+#   python scripts/run_taubench_eval.py \
+#     --model-path outputs/merged_qwen3_xlam \
+#     --domain retail
+#
+# Smoke test (1 task, no timing pressure):
+#   python scripts/run_taubench_eval.py \
+#     --model-path outputs/merged_qwen3_xlam \
+#     --smoke-test
+
+extends: base.yaml
+
+taubench:
+  # Path to a merged HuggingFace model directory (output of merge_and_save_full).
+  # Override with --model-path on the CLI.
+  model_path: outputs/merged_qwen3_xlam
+
+  # Domains to evaluate. Valid: retail, airline, both.
+  domains:
+    - retail
+
+  # Number of independent trials per task (used for pass^k).
+  # 1 = quick baseline, 3+ = reliability estimate.
+  num_trials: 1
+
+  # Parallel tasks. vLLM handles concurrent requests with continuous batching.
+  max_concurrency: 4
+
+  # Port for the local inference server launched by run_taubench_eval.py.
+  port: 8765
+
+  # Output directory for raw results and summary.json.
+  output_dir: outputs/taubench
+
+  # User simulator: "llm" routes through the same local endpoint.
+  # Change user_provider to "openai" (real API) if you want a stronger sim.
+  user_strategy: llm
+
+  # Generation temperature. 0 = greedy (recommended for reproducibility).
+  temperature: 0.0
