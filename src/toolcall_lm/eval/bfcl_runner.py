@@ -17,6 +17,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from ..utils.config import DotDict, resolve_path
@@ -66,11 +67,25 @@ def run_bfcl(cfg: DotDict) -> dict:
 def _build_env(cfg: DotDict) -> dict:
     """Environment for the bfcl subprocess."""
     env = os.environ.copy()
-    
-    # Intelligently set max_model_len to prevent vLLM KV cache starvation
+
+    # Prepend the current Python interpreter's bin/ directory to PATH so that
+    # bfcl's internal subprocess.Popen(["vllm", ...]) finds the same venv's
+    # vllm binary regardless of whether the caller activated the venv or ran
+    # Python via an absolute path.
+    venv_bin = str(Path(sys.executable).parent)
+    existing_path = env.get("PATH", "")
+    path_parts = existing_path.split(os.pathsep)
+    if venv_bin not in path_parts:
+        env["PATH"] = venv_bin + os.pathsep + existing_path
+        log.info("[BFCL] Prepended venv bin to PATH: %s", venv_bin)
+
+    # Set VLLM_MAX_MODEL_LEN to the model's actual max_position_embeddings (40960)
+    # for long-context categories, and to the training max_seq_length (8192) for
+    # everything else. 131072 was the previous value — it exceeds the model's rope
+    # limit (40960) and forced vLLM to allocate a KV cache it can never use.
     cats = cfg.eval.get("categories", [])
     if "all" in cats or any("long_context" in c for c in cats):
-        env["VLLM_MAX_MODEL_LEN"] = "131072"
+        env["VLLM_MAX_MODEL_LEN"] = "32768"
     else:
         env["VLLM_MAX_MODEL_LEN"] = "8192"
 
@@ -91,7 +106,9 @@ def _build_generate_cmd(cfg: DotDict, results_dir: Path) -> list[str]:
         "--num-threads", "32",
     ]
     if cfg.eval.get("local_model_path"):
-        cmd += ["--local-model-path", str(cfg.eval.local_model_path)]
+        # Must be an absolute path — bfcl spawns vLLM as a child subprocess
+        # which may have a different cwd, making relative paths silently invalid.
+        cmd += ["--local-model-path", str(resolve_path(cfg.eval.local_model_path))]
 
     if cfg.eval.get("gpu_memory_utilization"):
         cmd += ["--gpu-memory-utilization", str(cfg.eval.gpu_memory_utilization)]

@@ -1,0 +1,24 @@
+# =============================================================================
+# serve_for_taubench.yaml — serve.py config for TauBench evaluation
+# =============================================================================
+# Used by scripts/run_taubench_eval.py.
+#
+# Key difference from inference.yaml: adapter_path is null because TauBench
+# evaluation always uses a merged (full-weight) checkpoint, not a LoRA adapter.
+# Set BASE_MODEL env var to point at the merged model directory, e.g.:
+#
+#   BASE_MODEL=outputs/merged_qwen3_xlam \
+#     python scripts/serve.py --config configs/serve_for_taubench.yaml --port 8765
+#
+# The run_taubench_eval.py script handles this automatically.
+
+extends: inference.yaml
+
+inference:
+  adapter_path: null
+  merge_adapter: false
+  max_new_tokens: 1024
+
+api:
+  port: 8765
+  host: 127.0.0.1
