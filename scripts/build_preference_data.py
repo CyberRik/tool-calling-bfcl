@@ -49,7 +49,14 @@ def main(
     seed: Optional[int] = typer.Option(None, "--seed", help="Override data.split_seed."),
 ):
     setup_logging()
-    cfg = apply_env_overrides(load_config(config))
+    cfg = load_config(config)
+    # The tokenizer/chat-template MUST come from the merged SFT checkpoint named in
+    # the config so chosen/rejected match the model's output format. apply_env_overrides()
+    # honors the SFT BASE_MODEL env override, which would point this at the bare base
+    # model instead — preserve the configured merged-checkpoint path.
+    configured_model = cfg.model.name
+    cfg = apply_env_overrides(cfg)
+    cfg.model.name = configured_model
 
     input_path = resolve_path(input)
     if not input_path.exists():
