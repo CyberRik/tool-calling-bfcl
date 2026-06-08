@@ -20,10 +20,10 @@ def _bnb(quant_cfg):
     return build_bnb_config(quant_cfg)
 
 
-def _lora(lora_cfg):
+def _lora(lora_cfg, quant_cfg=None):
     from toolcall_lm.training.lora_config import build_lora_config
 
-    return build_lora_config(lora_cfg)
+    return build_lora_config(lora_cfg, quant_cfg=quant_cfg)
 
 
 # ---------------------------------------------------------------------------
@@ -171,3 +171,64 @@ def test_lora_default_task_type():
 
     cfg_no_task = {k: v for k, v in _MINIMAL_LORA.items() if k != "task_type"}
     assert _lora(cfg_no_task).task_type == TaskType.CAUSAL_LM
+
+
+# ---------------------------------------------------------------------------
+# build_lora_config -- use_dora (DoRA, PEFT >= 0.12.0)
+# ---------------------------------------------------------------------------
+
+
+def test_lora_use_dora_true():
+    """use_dora=true is forwarded to LoraConfig (DoRA enabled)."""
+    cfg = _lora({**_MINIMAL_LORA, "use_dora": True})
+    assert cfg.use_dora is True
+
+
+def test_lora_use_dora_false():
+    """use_dora=false is forwarded to LoraConfig (DoRA explicitly disabled)."""
+    cfg = _lora({**_MINIMAL_LORA, "use_dora": False})
+    assert cfg.use_dora is False
+
+
+def test_lora_use_dora_omitted_defaults_false():
+    """When use_dora is absent from config, LoraConfig defaults to False."""
+    cfg = _lora(_MINIMAL_LORA)
+    assert not cfg.use_dora
+
+
+# ---------------------------------------------------------------------------
+# build_lora_config -- DoRA + quantization warning
+# ---------------------------------------------------------------------------
+
+
+def test_lora_use_dora_quant_warning(caplog):
+    """use_dora=true with non-none quantization emits a warning (no exception)."""
+    import logging
+
+    with caplog.at_level(logging.WARNING, logger="toolcall_lm.training.lora_config"):
+        _lora(
+            {**_MINIMAL_LORA, "use_dora": True},
+            quant_cfg={"mode": "nf4"},
+        )
+    assert any("DoRA" in r.message for r in caplog.records)
+
+
+def test_lora_use_dora_no_warning_when_quant_none(caplog):
+    """use_dora=true with quantization.mode=none must not emit a DoRA warning."""
+    import logging
+
+    with caplog.at_level(logging.WARNING, logger="toolcall_lm.training.lora_config"):
+        _lora(
+            {**_MINIMAL_LORA, "use_dora": True},
+            quant_cfg={"mode": "none"},
+        )
+    assert not any("DoRA" in r.message for r in caplog.records)
+
+
+def test_lora_use_dora_no_warning_when_quant_omitted(caplog):
+    """use_dora=true with no quant_cfg at all must not emit a DoRA warning."""
+    import logging
+
+    with caplog.at_level(logging.WARNING, logger="toolcall_lm.training.lora_config"):
+        _lora({**_MINIMAL_LORA, "use_dora": True})
+    assert not any("DoRA" in r.message for r in caplog.records)

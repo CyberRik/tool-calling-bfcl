@@ -11,7 +11,6 @@ venv/
 node_modules/
 .env
 .hf_cache/
-data/
 data/train/processed/train.jsonl
 data/train/processed/train_with_toolmind_10k.jsonl
 data/train/processed/toolmind_10k.jsonl
@@ -19,6 +18,11 @@ checkpoints/
 wandb/
 *.log
 *.jsonl
+tests/
+
+# Generated model checkpoints and eval artifacts
+outputs/merged_*/
+outputs/taubench_smoke/
 
 
 
@@ -27,3 +31,5 @@ wandb/
 .idea/
 .DS_Store
 *.safetensors
+.claude
+

@@ -17,7 +17,7 @@ eval:
   metrics_subdir: bfcl_metrics_toolmind_exp3_step600
 
   # Analyse failures after scoring — useful for diagnosing remaining weaknesses.
-  run_failure_analysis: false
+  run_failure_analysis: true
 
   # Greedy decoding required for BFCL fairness — do not change.
   temperature: 0
@@ -31,4 +31,4 @@ eval:
 # in project "toolcall_lm". Tags below are stored in the wandb run config dict.
 tracking:
   project: toolcall_lm
-  tags: ["eval", "bfcl", "toolmind-exp3", "step600", "qwen3-8b", "merged"]
+  tags: ["eval", "bfcl", "toolmind-exp3", "final_full", "qwen3-8b", "merged"]

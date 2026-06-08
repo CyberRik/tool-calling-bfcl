@@ -1,0 +1,34 @@
+# =============================================================================
+# train_dora_bf16_sanity50.yaml — 50-step DoRA sanity run
+# =============================================================================
+# Short GPU run after smoke_test_dora.py passes. Verifies the full training
+# loop (data -> tokenize -> forward -> backward -> save) without a full epoch.
+#
+# Usage:
+#   python scripts/train.py --config configs/train_dora_bf16_sanity50.yaml
+# =============================================================================
+
+extends: train_dora_bf16.yaml
+
+run_name: dora_bf16_sanity50
+output_subdir: dora_bf16_sanity50
+
+data:
+  val_fraction: 0.05
+  drop_overlong: true
+  split_seed: 1234
+  max_train_examples: 200
+  max_val_examples: 20
+
+train:
+  max_steps: 50
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 1
+  logging_steps: 10
+  eval_strategy: "no"
+  save_strategy: "no"
+  warmup_ratio: 0.0
+  load_best_model_at_end: false
+  gradient_checkpointing: false
+  torch_compile: false
+  report_to: ["none"]

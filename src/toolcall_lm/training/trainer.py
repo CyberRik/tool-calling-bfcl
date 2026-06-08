@@ -88,7 +88,8 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
         from transformers import AutoTokenizer
 
         tokenizer = AutoTokenizer.from_pretrained(
-            cfg.model.name, trust_remote_code=cfg.model.trust_remote_code
+            cfg.model.name,
+            trust_remote_code=cfg.model.trust_remote_code,
         )
         tokenizer.padding_side = cfg.tokenizer.padding_side_train
         tokenizer.pad_token = tokenizer.eos_token if tokenizer.pad_token is None else tokenizer.pad_token

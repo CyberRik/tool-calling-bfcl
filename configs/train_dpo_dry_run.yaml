@@ -1,0 +1,27 @@
+# =============================================================================
+# train_dpo_dry_run.yaml — 20-step DPO smoke test
+# =============================================================================
+# Verifies the DPO loop runs end-to-end: loss finite, reward margin logs appear,
+# only one model resident. Point preference_file at a small slice first, e.g.:
+#   python scripts/build_preference_data.py --config configs/train_dpo.yaml \
+#       --input data/train/processed/train_with_toolmind_10k.jsonl \
+#       --out data/train/preference/dpo_pairs_dry.jsonl --max-rows 200
+# (then set data.preference_file below, or just reuse the full file — max_steps caps it)
+# =============================================================================
+
+extends: train_dpo.yaml
+
+run_name: dpo_dry_run
+output_subdir: dpo_dry_run
+
+data:
+  preference_file: ./data/train/preference/dpo_pairs_dry.jsonl
+  preference_val_file: ./data/train/preference/dpo_pairs_dry_val.jsonl
+
+train:
+  max_steps: 20
+  eval_strategy: "no"
+  save_strategy: "no"
+  logging_steps: 1
+  report_to: []
+  num_train_epochs: 1

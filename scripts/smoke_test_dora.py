@@ -96,13 +96,16 @@ def test_b_model_wrap(lora_config: Any) -> Any | None:
         from transformers import AutoModelForCausalLM
         from peft import get_peft_model
 
-        model_name = "Qwen/Qwen3-8B"
+        from toolcall_lm.utils.config import load_config as _load_cfg
+        _cfg = _load_cfg("configs/train_dora_bf16.yaml")
+        model_name = _cfg.model.name
         print(f"  Loading {model_name} in BF16 ...")
         model = AutoModelForCausalLM.from_pretrained(
             model_name,
             torch_dtype=torch.bfloat16,
             device_map={"": 0},
             trust_remote_code=True,
+            local_files_only=Path(model_name).is_dir(),
         )
         report("B.1  Base model loaded", PASS)
 
@@ -201,6 +204,7 @@ def test_d_save_reload(model: Any) -> Path | None:
             torch_dtype=torch.bfloat16,
             device_map={"": 0},
             trust_remote_code=True,
+            local_files_only=Path(base_name).is_dir(),
         )
         reloaded = PeftModel.from_pretrained(base, str(save_path))
         report("D.3  Adapter reloaded from disk", PASS)
@@ -268,8 +272,7 @@ def print_summary() -> bool:
         print()
         print("  Recommendation: READY for 50-step sanity run.")
         print("  Command:")
-        print("    python scripts/train.py --config configs/train_dora_bf16.yaml \\")
-        print("        train.max_steps=50 run_name=dora_bf16_sanity50")
+        print("    python scripts/train.py --config configs/train_dora_bf16_sanity50.yaml")
         return True
 
 
@@ -322,6 +325,7 @@ def main() -> int:
                 torch_dtype=torch.bfloat16,
                 device_map={"": 0},
                 trust_remote_code=True,
+                local_files_only=Path(base_name).is_dir(),
             )
             model_for_merge = PeftModel.from_pretrained(base2, str(tmp_dir / "adapter"))
             test_e_merge_and_unload(model_for_merge, tmp_dir)
