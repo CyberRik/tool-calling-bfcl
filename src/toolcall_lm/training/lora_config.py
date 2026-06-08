@@ -8,13 +8,31 @@ training:
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from peft import LoraConfig, TaskType
 
+log = logging.getLogger(__name__)
 
-def build_lora_config(lora_cfg: dict[str, Any]) -> LoraConfig:
-    """Construct a PEFT LoraConfig from the YAML `lora:` block."""
+
+def build_lora_config(
+    lora_cfg: dict[str, Any],
+    quant_cfg: dict[str, Any] | None = None,
+) -> LoraConfig:
+    """Construct a PEFT LoraConfig from the YAML ``lora:`` block.
+
+    Args:
+        lora_cfg: The YAML ``lora:`` section. All LoraConfig fields are
+            forwarded verbatim. Short-names ``alpha`` and ``dropout`` are
+            mapped to ``lora_alpha`` / ``lora_dropout``. Set
+            ``use_dora: true`` to enable DoRA (Weight-Decomposed Low-Rank
+            Adaptation, arxiv:2402.09353). Requires PEFT >= 0.12.0.
+        quant_cfg: Optional YAML ``quantization:`` section. When provided,
+            enables a compatibility check: if ``use_dora`` is active alongside
+            a non-none quantization mode a warning is logged (DoRA + quantized
+            base weights is experimental; merge accuracy may degrade).
+    """
     import inspect
     valid_lora_keys = set(inspect.signature(LoraConfig.__init__).parameters.keys())
     
@@ -44,7 +62,19 @@ def build_lora_config(lora_cfg: dict[str, Any]) -> LoraConfig:
         kwargs["bias"] = "none"
     if "task_type" not in kwargs:
         kwargs["task_type"] = TaskType["CAUSAL_LM"]
-        
+
+    # DoRA + quantization compatibility warning (non-blocking)
+    if kwargs.get("use_dora"):
+        quant_mode = (quant_cfg or {}).get("mode", "none")
+        if quant_mode != "none":
+            log.warning(
+                "DoRA (use_dora=true) with quantization mode=%s is experimental. "
+                "Merging and unloading a DoRA adapter on a quantized base may "
+                "degrade weight accuracy. Set quantization.mode: none for a "
+                "clean DoRA vs LoRA comparison.",
+                quant_mode,
+            )
+
     return LoraConfig(**kwargs)
 
 

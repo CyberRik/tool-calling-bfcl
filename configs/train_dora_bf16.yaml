@@ -1,0 +1,33 @@
+# =============================================================================
+# train_dora_bf16.yaml -- BF16 DoRA experiment (experimental)
+# =============================================================================
+# Designed as a clean, isolated comparison against train_lora.yaml.
+# Every hyperparameter, optimizer, dataset, and target_modules setting is
+# inherited unchanged. The sole difference is use_dora: true.
+#
+# DoRA (Weight-Decomposed Low-Rank Adaptation, arxiv:2402.09353) decomposes
+# each pre-trained weight matrix into magnitude and direction components. The
+# direction is adapted via LoRA; the magnitude is an independent trainable
+# scalar. This typically improves convergence on instruction-following tasks
+# relative to standard LoRA at the same rank.
+#
+# Requirements:
+#   - PEFT >= 0.12.0 (already satisfied per requirements.txt)
+#   - quantization.mode must be none (inherited from train_lora.yaml)
+#     Mixing DoRA with quantized base weights is unsupported for clean merging.
+#
+# To launch a 50-step sanity run after smoke test passes:
+#   python scripts/train.py --config configs/train_dora_bf16.yaml \
+#       train.max_steps=50
+# =============================================================================
+
+extends: train_lora.yaml
+
+run_name: dora_bf16_baseline
+output_subdir: dora_bf16_baseline
+
+lora:
+  use_dora: true
+
+tracking:
+  tags: ["dora", "bf16", "qwen3-8b", "experimental"]
