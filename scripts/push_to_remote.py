@@ -1,17 +1,30 @@
-"""Sync local ToolCallLM code to the remote GPU host (excludes large data/cache)."""
+"""Sync local ToolCallLM code to the remote GPU host (excludes large data/cache).
+
+Default mode syncs only git-changed files (fast). Use --all for a full tree sync.
+
+Environment overrides:
+  REMOTE_SSH_HOST      (default: 192.168.179.28)
+  REMOTE_SSH_USER      (default: team-a)
+  REMOTE_SSH_PASSWORD  (default: internship)
+  REMOTE_REPO          (default: .../ToolCallLM_finetune/ToolCallLM)
+"""
 
 from __future__ import annotations
 
+import argparse
 import os
+import subprocess
 import sys
 from pathlib import Path
 
 import paramiko
 
-HOST = "192.168.179.28"
-USER = "team-a"
-PASSWORD = "internship"
-REMOTE_REPO = "/home/team-a/Desktop/ToolCallLM_finetune/ToolCallLM"
+HOST = os.environ.get("REMOTE_SSH_HOST", "192.168.179.28")
+USER = os.environ.get("REMOTE_SSH_USER", "team-a")
+PASSWORD = os.environ.get("REMOTE_SSH_PASSWORD", "internship")
+REMOTE_REPO = os.environ.get(
+    "REMOTE_REPO", "/home/team-a/Desktop/ToolCallLM_finetune/ToolCallLM"
+)
 LOCAL_ROOT = Path(__file__).resolve().parents[1]
 
 SKIP_DIRS = {
@@ -38,7 +51,18 @@ def should_skip(rel: Path) -> bool:
     return rel.suffix in SKIP_SUFFIX
 
 
-def collect_files() -> list[Path]:
+def current_branch() -> str:
+    result = subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        cwd=LOCAL_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return result.stdout.strip()
+
+
+def collect_all_files() -> list[Path]:
     out: list[Path] = []
     for root, dirs, filenames in os.walk(LOCAL_ROOT):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
@@ -51,9 +75,40 @@ def collect_files() -> list[Path]:
     return sorted(out)
 
 
-def main() -> int:
-    files = collect_files()
-    print(f"Syncing {len(files)} files -> {USER}@{HOST}:{REMOTE_REPO}")
+def collect_changed_files() -> list[Path]:
+    """Return repo-relative paths that differ from HEAD (modified, added, untracked)."""
+    result = subprocess.run(
+        ["git", "status", "--porcelain", "-uall"],
+        cwd=LOCAL_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    rels: set[Path] = set()
+    for line in result.stdout.splitlines():
+        if len(line) < 4:
+            continue
+        path_str = line[3:].strip()
+        # Renames: "old -> new"
+        if " -> " in path_str:
+            path_str = path_str.split(" -> ", 1)[1]
+        rel = Path(path_str)
+        if rel.is_dir():
+            continue
+        if should_skip(rel):
+            continue
+        local = LOCAL_ROOT / rel
+        if local.is_file():
+            rels.add(rel)
+    return sorted(rels)
+
+
+def sync_files(files: list[Path]) -> int:
+    if not files:
+        print("No files to sync.")
+        return 0
+
+    print(f"Syncing {len(files)} file(s) -> {USER}@{HOST}:{REMOTE_REPO}")
 
     ssh = paramiko.SSHClient()
     ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
@@ -62,6 +117,9 @@ def main() -> int:
 
     for i, rel in enumerate(files, 1):
         local = LOCAL_ROOT / rel
+        if not local.is_file():
+            print(f"  skip (missing): {rel.as_posix()}")
+            continue
         remote = f"{REMOTE_REPO}/{rel.as_posix()}"
         remote_dir = "/".join(remote.split("/")[:-1])
         try:
@@ -69,13 +127,47 @@ def main() -> int:
         except FileNotFoundError:
             ssh.exec_command(f'mkdir -p "{remote_dir}"')[1].channel.recv_exit_status()
         sftp.put(str(local), remote)
-        if i % 50 == 0 or i == len(files):
-            print(f"  {i}/{len(files)}  {rel.as_posix()}")
+        print(f"  {i}/{len(files)}  {rel.as_posix()}")
 
     sftp.close()
     ssh.close()
-    print("Push complete.")
+    print("GPU sync complete.")
     return 0
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Sync ToolCallLM to the DGX Spark host.")
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="Sync the full repo tree (default: git-changed files only).",
+    )
+    parser.add_argument(
+        "--branch",
+        default="",
+        help="Require current git branch (e.g. dora). Exit if mismatch.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+
+    if args.branch:
+        branch = current_branch()
+        if branch != args.branch:
+            print(
+                f"ERROR: expected branch '{args.branch}', on '{branch}'.",
+                file=sys.stderr,
+            )
+            return 1
+
+    if args.all:
+        files = collect_all_files()
+    else:
+        files = collect_changed_files()
+
+    return sync_files(files)
 
 
 if __name__ == "__main__":
