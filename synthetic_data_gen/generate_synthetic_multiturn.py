@@ -34,48 +34,124 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # ---------------------------------------------------------------------------
 # Prompt construction
+#
+# Three modes, each targeting a weak BFCL multi-turn subset. The unifying
+# behaviour we teach: ACT when you can (emit ONLY the tool call, never narrate),
+# ask MINIMALLY when you can't. The repeated failure in eval was the model
+# explaining the fix in prose instead of issuing the corrective call; every
+# template below makes the action turns call-only.
 # ---------------------------------------------------------------------------
 
-def _build_prompt(tools: list[dict]) -> str:
+MODES = ("recovery", "miss_param", "miss_func")
+
+# Shared rule block injected into every prompt — this is the behavioural core.
+_ACT_RULES = """\
+Hard requirements:
+- "name" must exactly match one of the tool names listed above.
+- "arguments" must be a plain JSON object, e.g. {{"param": "value"}} — NOT a
+  string, and do NOT escape the inner quotes.
+- CRITICAL: any assistant message that makes a tool call must contain ONLY the
+  tool_calls — no "content", no explanation, no narration. The model must ACT,
+  not describe the action.
+- The final assistant message must be exactly {{"role": "assistant", "content": "[]"}}.
+- Do not add any keys beyond those shown."""
+
+
+def _build_prompt(tools: list[dict], mode: str) -> str:
     tools_json = json.dumps(tools, indent=2, ensure_ascii=False)
-    # We show a concrete structural template so the model can mirror it exactly.
-    # Double-bracing {{ }} escapes the f-string so literal braces appear in output.
-    return f"""\
-You are an expert training-data generator for tool-calling AI systems.
-
-Available tools:
-{tools_json}
-
-Generate ONE multi-turn conversation that demonstrates error recovery.
-The conversation must follow this exact pattern:
+    header = (
+        "You are an expert training-data generator for tool-calling AI systems.\n\n"
+        f"Available tools:\n{tools_json}\n"
+    )
+    if mode == "recovery":
+        return f"""\
+{header}
+Generate ONE multi-turn conversation that demonstrates ERROR RECOVERY.
+Follow this exact pattern:
 1. User asks a task that requires calling exactly one of the tools above.
 2. Assistant makes the call with a plausible but subtly wrong argument
    (wrong type, off-by-one value, typo in a required string, etc.).
 3. Tool returns a realistic error message describing what went wrong.
-4. Assistant self-corrects and retries with fixed arguments.
-5. Tool returns a successful result (realistic JSON or confirmation string).
-6. Assistant outputs the literal string [] to signal task completion.
+4. Assistant self-corrects and retries — issuing the CORRECTED call only.
+5. Tool returns a realistic success result.
+6. Assistant outputs the literal string [] to signal completion.
 
-Output ONLY a single valid JSON object — no markdown fences, no prose.
-Use this exact structure:
+Output ONLY a single valid JSON object — no markdown fences, no prose:
 {{
   "messages": [
     {{"role": "user", "content": "<realistic user request>"}},
-    {{"role": "assistant", "tool_calls": [{{"id": "call_0", "type": "function", "function": {{"name": "<exact tool name from above>", "arguments": {{"<param>": "<wrong value>"}}}}}}]}},
+    {{"role": "assistant", "tool_calls": [{{"id": "call_0", "type": "function", "function": {{"name": "<tool>", "arguments": {{"<param>": "<wrong value>"}}}}}}]}},
     {{"role": "tool", "content": "<error message>", "tool_call_id": "call_0"}},
-    {{"role": "assistant", "tool_calls": [{{"id": "call_1", "type": "function", "function": {{"name": "<same tool name>", "arguments": {{"<param>": "<corrected value>"}}}}}}]}},
+    {{"role": "assistant", "tool_calls": [{{"id": "call_1", "type": "function", "function": {{"name": "<same tool>", "arguments": {{"<param>": "<corrected value>"}}}}}}]}},
     {{"role": "tool", "content": "<success result>", "tool_call_id": "call_1"}},
     {{"role": "assistant", "content": "[]"}}
   ]
 }}
 
-Hard requirements:
-- "name" must exactly match one of the tool names listed above.
-- "arguments" must be a plain JSON object, e.g. {{"param": "value"}} — NOT a
-  string, and do NOT escape the inner quotes.
+{_ACT_RULES}
 - The fix in call_1 must directly address the specific error from call_0.
-- Do not add any keys beyond those shown.
 """
+    if mode == "miss_param":
+        return f"""\
+{header}
+Generate ONE multi-turn conversation about a MISSING REQUIRED PARAMETER.
+Follow this exact pattern:
+1. User asks a task that needs one of the tools above, but OMITS one required
+   parameter (so the call cannot be made correctly yet).
+2. Assistant asks ONE short, specific clarifying question for the missing value
+   — a single sentence ending in "?". It must NOT guess or call the tool yet.
+3. User replies with the missing value.
+4. Assistant now issues the tool call with complete, correct arguments.
+5. Tool returns a realistic success result.
+6. Assistant outputs the literal string [] to signal completion.
+
+Output ONLY a single valid JSON object — no markdown fences, no prose:
+{{
+  "messages": [
+    {{"role": "user", "content": "<request missing one required parameter>"}},
+    {{"role": "assistant", "content": "<one short question asking for the missing value?>"}},
+    {{"role": "user", "content": "<supplies the missing value>"}},
+    {{"role": "assistant", "tool_calls": [{{"id": "call_0", "type": "function", "function": {{"name": "<tool>", "arguments": {{"<param>": "<complete value>"}}}}}}]}},
+    {{"role": "tool", "content": "<success result>", "tool_call_id": "call_0"}},
+    {{"role": "assistant", "content": "[]"}}
+  ]
+}}
+
+{_ACT_RULES}
+- The clarifying question must be ONE sentence and ask only for the missing
+  parameter — no long explanation of what is missing or why.
+"""
+    if mode == "miss_func":
+        return f"""\
+{header}
+Generate ONE multi-turn conversation about a MISSING FUNCTION (a capability the
+available tools do NOT cover).
+Follow this exact pattern:
+1. User asks for something that NONE of the available tools can do.
+2. Assistant briefly states it does not have a tool for that specific request
+   (one sentence). It must NOT fabricate or call a tool that isn't listed.
+3. User follows up with a DIFFERENT request that one of the available tools DOES
+   cover.
+4. Assistant issues the appropriate tool call (call only).
+5. Tool returns a realistic success result.
+6. Assistant outputs the literal string [] to signal completion.
+
+Output ONLY a single valid JSON object — no markdown fences, no prose:
+{{
+  "messages": [
+    {{"role": "user", "content": "<request no available tool can satisfy>"}},
+    {{"role": "assistant", "content": "<one sentence: no tool available for that>"}},
+    {{"role": "user", "content": "<a request an available tool DOES cover>"}},
+    {{"role": "assistant", "tool_calls": [{{"id": "call_0", "type": "function", "function": {{"name": "<available tool>", "arguments": {{"<param>": "<value>"}}}}}}]}},
+    {{"role": "tool", "content": "<success result>", "tool_call_id": "call_0"}},
+    {{"role": "assistant", "content": "[]"}}
+  ]
+}}
+
+{_ACT_RULES}
+- The first assistant turn must NOT call any tool and must NOT invent a tool name.
+"""
+    raise ValueError(f"unknown mode: {mode!r}")
 
 
 # ---------------------------------------------------------------------------
@@ -122,7 +198,7 @@ def _extract_json(text: str) -> dict | None:
 # Validation
 # ---------------------------------------------------------------------------
 
-def _validate(obj: dict, tool_names: set[str]) -> str | None:
+def _validate(obj: dict, tool_names: set[str], mode: str) -> str | None:
     """Return None if the example is structurally valid, else an error string."""
     msgs = obj.get("messages")
     if not isinstance(msgs, list) or len(msgs) < 4:
@@ -131,19 +207,31 @@ def _validate(obj: dict, tool_names: set[str]) -> str | None:
         return "first message must be user with non-empty content"
 
     has_tool_call = False
-    for m in msgs:
-        role = m.get("role")
+    first_tool_call_idx: int | None = None
+    # A "talk" turn = assistant message with text content and no tool_calls,
+    # excluding the trailing "[]" completion sentinel.
+    talk_turn_before_call = False
 
-        if role == "assistant" and m.get("tool_calls"):
+    for idx, m in enumerate(msgs):
+        role = m.get("role")
+        content = m.get("content")
+        tool_calls = m.get("tool_calls")
+
+        if role == "assistant" and tool_calls:
             has_tool_call = True
-            for tc in m["tool_calls"]:
+            if first_tool_call_idx is None:
+                first_tool_call_idx = idx
+            # ACT-DON'T-NARRATE: an action turn must be call-only. Mixed
+            # content+tool_calls is the exact eval failure we are training away.
+            if content not in (None, "", "[]"):
+                return "assistant mixes narration with a tool call (must be call-only)"
+            for tc in tool_calls:
                 fn = tc.get("function", {})
                 name = fn.get("name", "")
                 if name not in tool_names:
                     return f"unknown tool name: {name!r}"
-                # Accept arguments either as a real JSON object (preferred —
-                # easy for the teacher) or a JSON-encoded string (legacy). The
-                # _convert_openai_chat converter json.dumps() dict args anyway.
+                # Accept arguments as a real JSON object (preferred) or a
+                # JSON-encoded string (legacy). _convert_openai_chat dumps dicts.
                 args = fn.get("arguments")
                 if isinstance(args, dict):
                     parsed_args = args
@@ -157,14 +245,41 @@ def _validate(obj: dict, tool_names: set[str]) -> str | None:
                 if not isinstance(parsed_args, dict):
                     return "arguments must decode to an object {}"
 
+        elif role == "assistant" and content not in (None, "", "[]"):
+            if first_tool_call_idx is None:
+                talk_turn_before_call = True
+
         if role == "tool":
             if not m.get("tool_call_id"):
                 return "tool message missing tool_call_id"
-            if m.get("content") is None:
+            if content is None:
                 return "tool message missing content"
 
     if not has_tool_call:
         return "no assistant tool_calls found"
+
+    # Completion sentinel: BFCL convention, and preprocess expects it.
+    last = msgs[-1]
+    if last.get("role") != "assistant" or str(last.get("content", "")).strip() != "[]":
+        return "final assistant message must be content '[]'"
+
+    # Mode-specific structure: miss_* must clarify/decline (a talk turn) BEFORE
+    # acting — that "ask minimally, then act" shape is the whole point.
+    if mode in ("miss_param", "miss_func") and not talk_turn_before_call:
+        return f"{mode} needs an assistant talk-turn before the first tool call"
+    if mode == "miss_param":
+        # The clarifying turn should be a short single question.
+        ask = next(
+            (m.get("content", "") for m in msgs
+             if m.get("role") == "assistant"
+             and m.get("content") not in (None, "", "[]")
+             and not m.get("tool_calls")),
+            "",
+        )
+        if "?" not in ask:
+            return "miss_param clarifying turn is not a question"
+        if len(ask) > 300:
+            return "miss_param clarifying turn too long (should be one sentence)"
     return None
 
 
@@ -174,6 +289,10 @@ def _validate(obj: dict, tool_names: set[str]) -> str | None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", type=str, default="recovery", choices=MODES,
+                        help="Which multi-turn skill to target: recovery "
+                             "(error->corrective call), miss_param (ask then "
+                             "call), miss_func (decline absent tool, then act).")
     parser.add_argument("--num-examples", type=int, default=50,
                         help="Number of examples to generate.")
     parser.add_argument("--tools-per-example", type=int, default=4,
@@ -184,9 +303,9 @@ def main() -> None:
         help="Processed JSONL from which to sample real tool schemas.",
     )
     parser.add_argument(
-        "--output", type=Path,
-        default=REPO_ROOT / "data/train/raw/synthetic_multiturn.jsonl",
-        help="Output file (appended to if it already exists).",
+        "--output", type=Path, default=None,
+        help="Output file (appended to). Defaults to "
+             "data/train/raw/synthetic_multiturn_<mode>.jsonl so modes don't mix.",
     )
     parser.add_argument(
         "--model", type=str,
@@ -213,6 +332,9 @@ def main() -> None:
                         help="If set, write raw rejected generations here for "
                              "diagnosis (one JSON object per line).")
     args = parser.parse_args()
+
+    if args.output is None:
+        args.output = REPO_ROOT / f"data/train/raw/synthetic_multiturn_{args.mode}.jsonl"
 
     rng = random.Random(args.seed)
 
@@ -252,9 +374,9 @@ def main() -> None:
         sample_tools(pool, args.tools_per_example, rng)
         for _ in range(args.num_examples)
     ]
-    prompts = [_build_prompt(tools) for tools in tool_samples]
+    prompts = [_build_prompt(tools, args.mode) for tools in tool_samples]
 
-    print(f"Generating {args.num_examples} examples …")
+    print(f"Generating {args.num_examples} examples (mode={args.mode}) …")
     outputs = llm.generate(prompts, sampling_params)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -275,7 +397,7 @@ def main() -> None:
                 continue
 
             tool_names = {t["function"]["name"] for t in tools}
-            err = _validate(obj, tool_names)
+            err = _validate(obj, tool_names, args.mode)
             if err:
                 rejected += 1
                 bucket = err[:80]

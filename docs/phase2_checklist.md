@@ -9,13 +9,21 @@ _Last updated: 2026-06-09_
 
 ## 1. Data
 
-- [~] **Run synthetic-gen pipeline & measure accuracy lift**
+- [~] **Run synthetic-gen pipeline & measure accuracy lift**  ← multi-turn focus
   - [x] Teacher (Qwen2.5-72B-AWQ) inferences on GB10 — smoke test passed
   - [x] Negatives generator: schema correct; fixed query-diversity collapse (category rotation)
   - [x] Multiturn generator: schema correct; fixed `json_parse_failed` (object args + `--max-tokens`)
-  - [ ] Generate full negatives + multiturn batches
-  - [ ] Preprocess + blend into training mix
-  - [ ] Train and compare BFCL/TauBench vs. pre-synthetic baseline (does accuracy improve?)
+  - [x] **Multi-turn diagnosis (exp3 eval):** overall 16.6% — base 28 / miss_param 14.5 /
+        miss_func 10.5 / long_ctx 13.5. Failure shape = **narrate-instead-of-act**
+        (158/800 prose turns; `<think>` leak only 1/800). All-or-nothing per trajectory
+        amplifies per-turn prose errors. Single-turn AST already ~95%.
+  - [x] **Lever 1 built:** `--mode {recovery,miss_param,miss_func}` added to multiturn
+        generator + per-mode templates + "action-turn = call-only" validator. 8/8 unit
+        tests pass. Auto-outputs `synthetic_multiturn_<mode>.jsonl`.
+  - [ ] Generate full batches: ~2–3k recovery, ~1.5–2k miss_param, ~1.5–2k miss_func, + negatives
+  - [ ] Preprocess + blend (new MT ~10–20% of mix, replay old data to guard 95% AST)
+  - [ ] Continue-train exp3 adapter; re-run BFCL multi-turn **per-subset**; AST regression guard
+  - [ ] Lever 2 (parallel): DPO pairs from real failures (chosen=correct call, rejected=prose)
 - [?] **"Hardgen" dataset — make the data harder / better**
   - [ ] Failure-driven generation: mine student failures, target teacher at those categories
   - [ ] Harder cases: nested JSON, multi-tool, missing/ambiguous args, long context
