@@ -19,6 +19,7 @@ checkpoints/
 wandb/
 *.log
 *.jsonl
+tests/
 
 
 
@@ -27,3 +28,5 @@ wandb/
 .idea/
 .DS_Store
 *.safetensors
+.claude
+

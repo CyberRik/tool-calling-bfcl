@@ -1,0 +1,16 @@
+# =============================================================================
+# train_fp8_sanity.yaml - 10-step FP8 sanity check
+# =============================================================================
+# Quick validation that the FP8 pipeline works end-to-end.
+# Use train_fp8.yaml for the full 100-step benchmark.
+# =============================================================================
+
+extends: train_fp8.yaml
+
+run_name: fp8_sanity
+output_subdir: fp8_sanity
+
+train:
+  max_steps: 10
+  eval_strategy: "no"
+  save_strategy: "no"
