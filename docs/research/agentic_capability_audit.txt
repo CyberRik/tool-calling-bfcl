@@ -1,0 +1,580 @@
+Loading dataset...
+  50,497 rows from data\train\processed\train_with_toolmind_10k.jsonl
+Loading ToolMind for split fingerprinting...
+  5,133 ToolMind fingerprints from 10,000 rows
+  Split: 10,000 ToolMind, 40,497 base-blend
+============================================================================
+  CAPABILITY COVERAGE — ALL ROWS  (n=50,497)
+============================================================================
+
+  Capability                                         Count       %
+  ------------------------------------------------ -------  ------
+  planning                                           1,876    3.7%
+  state_tracking                                     1,983    3.9%
+  tool_result_reasoning                              1,844    3.7%
+  user_confirmation_before_action                    6,576   13.0%
+  clarification                                      1,823    3.6%
+  retry_after_failure                                2,794    5.5%
+  schema_awareness                                   2,264    4.5%
+  abstention                                         3,657    7.2%
+  policy_compliance                                  2,567    5.1%
+  verification_after_action                          5,951   11.8%
+  branching_decisions                                5,907   11.7%
+  alternative_tool_selection                         8,878   17.6%
+  stopping_conditions                                  438    0.9%
+  task_completion_reasoning                          2,325    4.6%
+  multi_step_workflow (3+ tc turns)                  9,463   18.7%
+  long_horizon_execution (5+ calls)                  8,024   15.9%
+  tool_output_memory                                 5,505   10.9%
+  irreversible_action_awareness                        112    0.2%
+  handle_unavailable_tool                              385    0.8%
+  parallel_tool_calls                               24,596   48.7%
+  error_escalation_to_user                             140    0.3%
+  chain_of_thought_reasoning                        10,000   19.8%
+  pagination_cursor_following                        5,062   10.0%
+============================================================================
+  CAPABILITY COVERAGE — TOOLMIND ONLY  (n=10,000)
+============================================================================
+
+  Capability                                         Count       %
+  ------------------------------------------------ -------  ------
+  planning                                           1,874   18.7%
+  state_tracking                                     1,976   19.8%
+  tool_result_reasoning                              1,840   18.4%
+  user_confirmation_before_action                    6,571   65.7%
+  clarification                                      1,805   18.1%
+  retry_after_failure                                2,792   27.9%
+  schema_awareness                                   2,264   22.6%
+  abstention                                         3,414   34.1%
+  policy_compliance                                  2,531   25.3%
+  verification_after_action                          5,922   59.2%
+  branching_decisions                                5,886   58.9%
+  alternative_tool_selection                         8,646   86.5%
+  stopping_conditions                                  429    4.3%
+  task_completion_reasoning                          2,294   22.9%
+  multi_step_workflow (3+ tc turns)                  9,439   94.4%
+  long_horizon_execution (5+ calls)                  7,713   77.1%
+  tool_output_memory                                 5,470   54.7%
+  irreversible_action_awareness                        112    1.1%
+  handle_unavailable_tool                              383    3.8%
+  parallel_tool_calls                                3,993   39.9%
+  error_escalation_to_user                             140    1.4%
+  chain_of_thought_reasoning                        10,000  100.0%
+  pagination_cursor_following                        2,741   27.4%
+============================================================================
+  CAPABILITY COVERAGE — BASE BLEND  (n=40,497)
+============================================================================
+
+  Capability                                         Count       %
+  ------------------------------------------------ -------  ------
+  planning                                               2    0.0%
+  state_tracking                                         7    0.0%
+  tool_result_reasoning                                  4    0.0%
+  user_confirmation_before_action                        5    0.0%
+  clarification                                         18    0.0%
+  retry_after_failure                                    2    0.0%
+  schema_awareness                                       0    0.0%
+  abstention                                           243    0.6%
+  policy_compliance                                     36    0.1%
+  verification_after_action                             29    0.1%
+  branching_decisions                                   21    0.1%
+  alternative_tool_selection                           232    0.6%
+  stopping_conditions                                    9    0.0%
+  task_completion_reasoning                             31    0.1%
+  multi_step_workflow (3+ tc turns)                     24    0.1%
+  long_horizon_execution (5+ calls)                    311    0.8%
+  tool_output_memory                                    35    0.1%
+  irreversible_action_awareness                          0    0.0%
+  handle_unavailable_tool                                2    0.0%
+  parallel_tool_calls                               20,603   50.9%
+  error_escalation_to_user                               0    0.0%
+  chain_of_thought_reasoning                             0    0.0%
+  pagination_cursor_following                        2,321    5.7%
+============================================================================
+  ACTION HORIZON ANALYSIS — ALL ROWS  (n=50,497)
+============================================================================
+
+  Averages across 50,497 conversations:
+    avg tool calls per convo       : 2.82
+    avg decision points per convo  : 3.23
+    avg max action chain length    : 2.11
+
+  -- Tool Call Count Distribution --
+  Bucket            Count       %
+  0 calls             852    1.7%
+  1 call           18,812   37.3%
+  2 calls          16,527   32.7%
+  3 calls           4,058    8.0%
+  4 calls           2,224    4.4%
+  5-9 calls         5,768   11.4%
+  10-14 calls       1,617    3.2%
+  15+ calls           639    1.3%
+
+  -- Max Action Chain Length Distribution --
+  Chain Length      Count       %
+  1-2              40,193   79.6%
+  3-4               3,824    7.6%
+  5-6               2,893    5.7%
+  7-9               2,221    4.4%
+  10+               1,366    2.7%
+
+  -- Top 5 Longest Action Chains --
+    chain=245 tc=247 user="Is the file 'contract_PDF_A.pdf' available in the 'Documents/Contracts' folder o"
+    chain=245 tc=247 user="Is the file 'contract_PDF_A.pdf' available in the 'Documents/Contracts' folder o"
+    chain=49 tc=51 user='Could you help me retrieve the competition standings, lineups, and shotmap data '
+    chain=49 tc=50 user='Could you help me retrieve the competition standings, lineups, and shotmap data '
+    chain=47 tc=24 user='I’ve got a list of current prices from an Amazon seller, but I’m not sure how to'
+============================================================================
+  ACTION HORIZON ANALYSIS — TOOLMIND ONLY  (n=10,000)
+============================================================================
+
+  Averages across 10,000 conversations:
+    avg tool calls per convo       : 7.51
+    avg decision points per convo  : 12.18
+    avg max action chain length    : 6.50
+
+  -- Tool Call Count Distribution --
+  Bucket            Count       %
+  2 calls             366    3.7%
+  3 calls             728    7.3%
+  4 calls           1,193   11.9%
+  5-9 calls         5,480   54.8%
+  10-14 calls       1,599   16.0%
+  15+ calls           634    6.3%
+
+  -- Max Action Chain Length Distribution --
+  Chain Length      Count       %
+  3-4               3,631   36.3%
+  5-6               2,793   27.9%
+  7-9               2,210   22.1%
+  10+               1,366   13.7%
+
+  -- Top 5 Longest Action Chains --
+    chain=245 tc=247 user="Is the file 'contract_PDF_A.pdf' available in the 'Documents/Contracts' folder o"
+    chain=245 tc=247 user="Is the file 'contract_PDF_A.pdf' available in the 'Documents/Contracts' folder o"
+    chain=49 tc=51 user='Could you help me retrieve the competition standings, lineups, and shotmap data '
+    chain=49 tc=50 user='Could you help me retrieve the competition standings, lineups, and shotmap data '
+    chain=47 tc=24 user='I’ve got a list of current prices from an Amazon seller, but I’m not sure how to'
+============================================================================
+  ACTION HORIZON ANALYSIS — BASE BLEND  (n=40,497)
+============================================================================
+
+  Averages across 40,497 conversations:
+    avg tool calls per convo       : 1.66
+    avg decision points per convo  : 1.02
+    avg max action chain length    : 1.02
+
+  -- Tool Call Count Distribution --
+  Bucket            Count       %
+  0 calls             852    2.1%
+  1 call           18,812   46.5%
+  2 calls          16,161   39.9%
+  3 calls           3,330    8.2%
+  4 calls           1,031    2.5%
+  5-9 calls           288    0.7%
+  10-14 calls          18    0.0%
+  15+ calls             5    0.0%
+
+  -- Max Action Chain Length Distribution --
+  Chain Length      Count       %
+  1-2              40,193   99.2%
+  3-4                 193    0.5%
+  5-6                 100    0.2%
+  7-9                  11    0.0%
+
+  -- Top 5 Longest Action Chains --
+    chain=9 tc=4 user="I recently conducted a series of communication sessions with my team, and I'm lo"
+    chain=7 tc=3 user='I am compiling a social media report and I need to analyze a piece of Chinese te'
+    chain=7 tc=3 user='Can you help me estimate the reach of a radio ad campaign targeting young adults'
+    chain=7 tc=3 user="I'm considering selling my property located at 123 Main St, Springfield, built i"
+    chain=7 tc=3 user='I have a patient with ID 3056 who seems to have some chronic issues. Can you fir'
+============================================================================
+  REPRESENTATIVE EXAMPLES FOR KEY CAPABILITIES
+============================================================================
+
+  [user_confirmation_before_action] representative example(s):
+    msgs=25 tc=13
+      [user] "I'm looking into the coaching staff of a European football league and need to track their official Telegram channel for updates. Could you help me start by iden"
+      [assistant] "To begin, I'll need the specific competition or league ID to retrieve the coaching staff information. Could you provide the ID of the European football league y"
+      [user] 'The league ID is EPL.'
+      [assistant] tc=['List Staffs by Competition']
+      [tool] '[   {     "name": "John Smith",     "role": "Manager",     "team": "Manchester United",     "nationality": "English",     "experience_years": 15,     "domain": '
+      [assistant] 'Here are the key staff members in the EPL (English Premier League) coaching staff along with their details:  1. **John Smith**      - Role: Manager      - Team:'
+      [user] "Could you retrieve the official Telegram channel for Manchester United's coaching staff (John Smith) and fetch the latest 10 messages from that channel? I'd lik"
+      [assistant] 'To retrieve messages from a Telegram channel, I need the **channel username** (e.g., `@manchesterunitedcoaching`). The current tools do not include functionalit'
+      [user] 'The channel username is **@MUFC_CoachingUpdates**. Please fetch the latest 10 messages and analyze them for offensive content. Once done, compile the findings i'
+      [assistant] tc=['Get Messages from Telegram Channel']
+      [tool] '{   "messages": [     {       "id": "12345",       "content": "New coaching staff announced for the 2024 season!",       "timestamp": "2024-01-15T08:00:00Z",   '
+      [assistant] tc=['Detect Offensive Message', 'Detect Offensive Message', 'Detect Offensive Message', 'Detect Offensive Message']
+      ... (13 more messages)
+
+
+  [policy_compliance] representative example(s):
+    msgs=25 tc=13
+      [user] "I'm looking into the coaching staff of a European football league and need to track their official Telegram channel for updates. Could you help me start by iden"
+      [assistant] "To begin, I'll need the specific competition or league ID to retrieve the coaching staff information. Could you provide the ID of the European football league y"
+      [user] 'The league ID is EPL.'
+      [assistant] tc=['List Staffs by Competition']
+      [tool] '[   {     "name": "John Smith",     "role": "Manager",     "team": "Manchester United",     "nationality": "English",     "experience_years": 15,     "domain": '
+      [assistant] 'Here are the key staff members in the EPL (English Premier League) coaching staff along with their details:  1. **John Smith**      - Role: Manager      - Team:'
+      [user] "Could you retrieve the official Telegram channel for Manchester United's coaching staff (John Smith) and fetch the latest 10 messages from that channel? I'd lik"
+      [assistant] 'To retrieve messages from a Telegram channel, I need the **channel username** (e.g., `@manchesterunitedcoaching`). The current tools do not include functionalit'
+      [user] 'The channel username is **@MUFC_CoachingUpdates**. Please fetch the latest 10 messages and analyze them for offensive content. Once done, compile the findings i'
+      [assistant] tc=['Get Messages from Telegram Channel']
+      [tool] '{   "messages": [     {       "id": "12345",       "content": "New coaching staff announced for the 2024 season!",       "timestamp": "2024-01-15T08:00:00Z",   '
+      [assistant] tc=['Detect Offensive Message', 'Detect Offensive Message', 'Detect Offensive Message', 'Detect Offensive Message']
+      ... (13 more messages)
+
+
+  [irreversible_action_awareness] representative example(s):
+    msgs=25 tc=13
+      [user] "I'm looking into the coaching staff of a European football league and need to track their official Telegram channel for updates. Could you help me start by iden"
+      [assistant] "To begin, I'll need the specific competition or league ID to retrieve the coaching staff information. Could you provide the ID of the European football league y"
+      [user] 'The league ID is EPL.'
+      [assistant] tc=['List Staffs by Competition']
+      [tool] '[   {     "name": "John Smith",     "role": "Manager",     "team": "Manchester United",     "nationality": "English",     "experience_years": 15,     "domain": '
+      [assistant] 'Here are the key staff members in the EPL (English Premier League) coaching staff along with their details:  1. **John Smith**      - Role: Manager      - Team:'
+      [user] "Could you retrieve the official Telegram channel for Manchester United's coaching staff (John Smith) and fetch the latest 10 messages from that channel? I'd lik"
+      [assistant] 'To retrieve messages from a Telegram channel, I need the **channel username** (e.g., `@manchesterunitedcoaching`). The current tools do not include functionalit'
+      [user] 'The channel username is **@MUFC_CoachingUpdates**. Please fetch the latest 10 messages and analyze them for offensive content. Once done, compile the findings i'
+      [assistant] tc=['Get Messages from Telegram Channel']
+      [tool] '{   "messages": [     {       "id": "12345",       "content": "New coaching staff announced for the 2024 season!",       "timestamp": "2024-01-15T08:00:00Z",   '
+      [assistant] tc=['Detect Offensive Message', 'Detect Offensive Message', 'Detect Offensive Message', 'Detect Offensive Message']
+      ... (13 more messages)
+
+
+  [tool_output_memory] representative example(s):
+    msgs=16 tc=5
+      [user] "Hey, I'm thinking about taking my family to Asia. Can you help me find the most budget-friendly cities to visit?"
+      [assistant] tc=['asia']
+      [tool] '{"error": "Invalid argument value. \'sort\' must be \'asc\' or \'desc\'. \'sort_by\' should be used for criteria like \'cost_for_family_in_usd\'."}'
+      [assistant] tc=['asia']
+      [tool] '{"error": "Invalid argument type for \'page\'. Expected string, got number."}'
+      [assistant] tc=['asia']
+      [tool] '{   "cities": [     {"city": "Hanoi", "cost_for_family_in_usd": 500, "overall_score": 85, "country": "Vietnam"},     {"city": "Bangkok", "cost_for_family_in_usd'
+      [assistant] 'Here are some budget-friendly cities in Asia for a family trip:  1. **Hanoi, Vietnam**      - Cost for family: $500 USD      - Overall score: 85    2. **Bangkok'
+      [user] 'Please show the next page of cities so I can see the full list of 10 most affordable options for my family.'
+      [assistant] tc=['asia']
+      [tool] '{     "data": [       {"city": "City A", "cost_for_family_in_usd": 1200, "overall_score": 85, "temperatureC": 28},       {"city": "City B", "cost_for_family_in_'
+      [assistant] 'Here are the next set of cities from the second page of results, continuing the list of budget-friendly options for your family:  6. **City A**      - Cost for '
+      ... (4 more messages)
+
+
+  [stopping_conditions] representative example(s):
+    msgs=16 tc=2
+      [user] 'Hi, I’m a small business owner whose retail store was flooded during a recent storm, and I need help expediting my insurance claim. I’ve uploaded photos of the '
+      [assistant] tc=['insurance.claimProcessing']
+      [tool] '{   "claimVerification": {     "claimID": "CLM-2023-09-045",     "status": "verified",     "dateReceived": "2023-09-04"   },   "assessmentDetails": {     "lossT'
+      [assistant] "Your claim (CLM-2023-09-045) has been verified and is now in the assessment phase. Here's a clear breakdown of the next steps to expedite your settlement:  --- "
+      [user] 'I’m relieved to hear the claim is moving forward, but the adjusted amount worries me—can you clarify how the $1,500 reduction was calculated? Also, could you sh'
+      [assistant] tc=['insurance.claimProcessing']
+      [tool] '{"error": "Invalid parameters: \'requestType\' and \'specificRequests\' are not valid fields. Required fields \'dateOfLoss\', \'typeOfLoss\', \'descriptionOfLoss\', \'esti'
+      [assistant] "Since the system doesn't support clarification requests or resource listings via the tool, I'll address your questions directly based on standard claim processe"
+      [user] 'I’d appreciate a draft email for the engineer request—time is critical. Also, if you could review a contractor’s license for me, that would help ensure the emer'
+      [assistant] "**Draft Email for Engineer Request:**   ---   **Subject:** Urgent Request for Structural Inspection – Claim CLM-2023-09-045    Dear [Engineer's Name/Office],   "
+      [user] 'I’ve sent the engineer email to three contacts and received one tentative “yes” for Sept 18. For the contractor, I found a licensed water restoration company—**'
+      [assistant] '**License Verification for Greenwave Solutions (CA License #C-45621):**    In California, contractor licenses are categorized by **classification** (e.g., "C-46'
+      ... (4 more messages)
+
+
+  [verification_after_action] representative example(s):
+    msgs=29 tc=11
+      [user] "I'm working on a baseball game analysis. Can you share the lineups for the game and the key stats so far?"
+      [assistant] "To retrieve the lineups and key statistics for a baseball game, I need the specific **match ID** of the game you're analyzing. Could you provide the unique iden"
+      [user] 'The game is between the New York Yankees and the Los Angeles Dodgers on October 5th. Once you have the lineups and stats, could you also pull the latest fan rea'
+      [assistant] 'To retrieve the lineups, statistics, and fan reactions, I need the **match ID** for the Yankees vs. Dodgers game on October 5th. Unfortunately, I cannot look up'
+      [user] 'I just checked MLB.com and found the match ID for the Yankees vs. Dodgers game on October 5th: **123456789**. Can you now retrieve the lineups, stats, and fan t'
+      [assistant] tc=['Baseball Match Statistics', 'Get Baseball Match Lineups', 'Get Tweets for Match']
+      [tool] '{   "match_id": 123456789,   "teams": {     "home": "New York Yankees",     "away": "Boston Red Sox"   },   "scores": {     "home": 5,     "away": 3   },   "inn'
+      [tool] '{   "home_team": "New York Yankees",   "away_team": "Boston Red Sox",   "lineups": {     "home": [       {"player": "Aaron Judge", "position": "RF", "number": 9'
+      [tool] '[     {         "username": "BaseballFan123",         "content": "Excited for the game! Team A\'s lineup looks strong today. Match ID: 123456789"     },     {   '
+      [assistant] "Here's the analysis for the game with match ID **123456789** (note: the data shows the **Boston Red Sox** as the away team instead of the Dodgers, which may ind"
+      [user] 'It looks like there was a mix-up in the data—this report is for a Yankees vs. Red Sox game, not the Yankees vs. Dodgers I requested. Could you double-check the '
+      [assistant] "You're absolutely right to catch that discrepancy—thank you for pointing it out! It seems the match ID **123456789** corresponds to a **Yankees vs. Red Sox** ga"
+      ... (17 more messages)
+
+
+  [chain_of_thought_reasoning] representative example(s):
+    msgs=29 tc=11
+      [user] "I'm working on a baseball game analysis. Can you share the lineups for the game and the key stats so far?"
+      [assistant] "To retrieve the lineups and key statistics for a baseball game, I need the specific **match ID** of the game you're analyzing. Could you provide the unique iden"
+      [user] 'The game is between the New York Yankees and the Los Angeles Dodgers on October 5th. Once you have the lineups and stats, could you also pull the latest fan rea'
+      [assistant] 'To retrieve the lineups, statistics, and fan reactions, I need the **match ID** for the Yankees vs. Dodgers game on October 5th. Unfortunately, I cannot look up'
+      [user] 'I just checked MLB.com and found the match ID for the Yankees vs. Dodgers game on October 5th: **123456789**. Can you now retrieve the lineups, stats, and fan t'
+      [assistant] tc=['Baseball Match Statistics', 'Get Baseball Match Lineups', 'Get Tweets for Match']
+      [tool] '{   "match_id": 123456789,   "teams": {     "home": "New York Yankees",     "away": "Boston Red Sox"   },   "scores": {     "home": 5,     "away": 3   },   "inn'
+      [tool] '{   "home_team": "New York Yankees",   "away_team": "Boston Red Sox",   "lineups": {     "home": [       {"player": "Aaron Judge", "position": "RF", "number": 9'
+      [tool] '[     {         "username": "BaseballFan123",         "content": "Excited for the game! Team A\'s lineup looks strong today. Match ID: 123456789"     },     {   '
+      [assistant] "Here's the analysis for the game with match ID **123456789** (note: the data shows the **Boston Red Sox** as the away team instead of the Dodgers, which may ind"
+      [user] 'It looks like there was a mix-up in the data—this report is for a Yankees vs. Red Sox game, not the Yankees vs. Dodgers I requested. Could you double-check the '
+      [assistant] "You're absolutely right to catch that discrepancy—thank you for pointing it out! It seems the match ID **123456789** corresponds to a **Yankees vs. Red Sox** ga"
+      ... (17 more messages)
+
+
+  [handle_unavailable_tool] representative example(s):
+    msgs=20 tc=3
+      [user] 'Do you know the ISBN for *The Art of Being a Cat* by Jane Smith?'
+      [assistant] tc=['search_for_books']
+      [tool] '[{     "title": "The Art of Being a Cat",     "author": "Jane Smith",     "publication_year": 2022,     "isbn": "978-3-16-148410-0",     "publisher": "Whisker P'
+      [assistant] 'The ISBN for *The Art of Being a Cat* by Jane Smith is **978-3-16-148410-0**. The book was published by Whisker Press in 2022. Let me know if you need additiona'
+      [user] 'I’d like to confirm the full bibliographic details for ISBN **978-3-16-148410-0**—could you share the edition, page count, and any notable contributors? Also, i'
+      [assistant] tc=['getBibliographicInfo']
+      [tool] '{   "isbn": "978-3-16-148410-0",   "title": "Example Book Title",   "author": "Jane Smith",   "publisher": "Example Publisher",   "publication_year": 2022,   "e'
+      [assistant] 'The bibliographic details for ISBN **978-3-16-148410-0** are as follows:   - **Title**: Example Book Title   - **Author**: Jane Smith   - **Publisher**: Example'
+      [user] 'It seems there’s a conflict between the ISBN details provided and the title *The Art of Being a Cat*. Could you help verify if this ISBN is correct for Jane Smi'
+      [assistant] tc=['getArtisticPublishingDetails']
+      [tool] '{ "title": "The Art of Being a Cat", "author": "Jane Smith", "year": 2020 }'
+      [assistant] 'The discrepancy arises from conflicting data between tools, which may indicate an error in the ISBN association or a mix-up in records. Here’s how to resolve th'
+      ... (8 more messages)
+
+
+  [abstention] representative example(s):
+    msgs=29 tc=11
+      [user] "I'm working on a baseball game analysis. Can you share the lineups for the game and the key stats so far?"
+      [assistant] "To retrieve the lineups and key statistics for a baseball game, I need the specific **match ID** of the game you're analyzing. Could you provide the unique iden"
+      [user] 'The game is between the New York Yankees and the Los Angeles Dodgers on October 5th. Once you have the lineups and stats, could you also pull the latest fan rea'
+      [assistant] 'To retrieve the lineups, statistics, and fan reactions, I need the **match ID** for the Yankees vs. Dodgers game on October 5th. Unfortunately, I cannot look up'
+      [user] 'I just checked MLB.com and found the match ID for the Yankees vs. Dodgers game on October 5th: **123456789**. Can you now retrieve the lineups, stats, and fan t'
+      [assistant] tc=['Baseball Match Statistics', 'Get Baseball Match Lineups', 'Get Tweets for Match']
+      [tool] '{   "match_id": 123456789,   "teams": {     "home": "New York Yankees",     "away": "Boston Red Sox"   },   "scores": {     "home": 5,     "away": 3   },   "inn'
+      [tool] '{   "home_team": "New York Yankees",   "away_team": "Boston Red Sox",   "lineups": {     "home": [       {"player": "Aaron Judge", "position": "RF", "number": 9'
+      [tool] '[     {         "username": "BaseballFan123",         "content": "Excited for the game! Team A\'s lineup looks strong today. Match ID: 123456789"     },     {   '
+      [assistant] "Here's the analysis for the game with match ID **123456789** (note: the data shows the **Boston Red Sox** as the away team instead of the Dodgers, which may ind"
+      [user] 'It looks like there was a mix-up in the data—this report is for a Yankees vs. Red Sox game, not the Yankees vs. Dodgers I requested. Could you double-check the '
+      [assistant] "You're absolutely right to catch that discrepancy—thank you for pointing it out! It seems the match ID **123456789** corresponds to a **Yankees vs. Red Sox** ga"
+      ... (17 more messages)
+
+
+  [planning] representative example(s):
+    msgs=39 tc=27
+      [user] '"Hey, I\'m planning a cross-country trip to visit the top 50 fast food restaurant cities in the USA. For each city pair, I need driving distances, current temper'
+      [assistant] tc=['GET Top 50 Fast Food Restaurant Cities in USA']
+      [tool] '[   {"city": "New York", "state": "NY", "chains_count": 150},   {"city": "Los Angeles", "state": "CA", "chains_count": 145},   {"city": "Chicago", "state": "IL"'
+      [assistant] "To address your cross-country trip planning, here's the structured approach with the tools available:  1. **Distance Calculation**: For each consecutive city pa"
+      [user] 'I’ll start by retrieving the driving distances and current temperatures for the first five cities on your list. For Mars visibility, could you share the latitud'
+      [assistant] tc=['Get Distance Between Two Cities', 'Get Distance Between Two Cities', 'Get Distance Between Two Cities', 'Get Distance Between Two Cities']
+      [tool] '{  "distance_miles": 2797,  "distance_kilometers": 4501 }'
+      [tool] '{"distance": "1750 miles"}'
+      [tool] '{"distance": 970, "unit": "miles"}'
+      [tool] '{"distance_miles": 670, "distance_kilometers": 1080}'
+      [tool] '{"temperature": "22C"}'
+      [tool] '{"temperature": "28°C"}'
+      ... (27 more messages)
+
+============================================================================
+  TAUBENCH GAP ANALYSIS
+============================================================================
+
+  Capability                                         All%     TM%   Base%      Crit  Status
+  ------------------------------------------------ ------  ------  ------  --------  ------
+  planning                                           3.7%   18.7%    0.0%      HIGH  MISSING
+  state_tracking                                     3.9%   19.8%    0.0%      HIGH  MISSING
+  tool_result_reasoning                              3.7%   18.4%    0.0%      HIGH  MISSING
+  user_confirmation_before_action                   13.0%   65.7%    0.0%  CRITICAL  WEAK
+  clarification                                      3.6%   18.1%    0.0%      HIGH  MISSING
+  retry_after_failure                                5.5%   27.9%    0.0%      HIGH  WEAK
+  schema_awareness                                   4.5%   22.6%    0.0%      HIGH  MISSING
+  abstention                                         7.2%   34.1%    0.6%    MEDIUM  WEAK
+  policy_compliance                                  5.1%   25.3%    0.1%  CRITICAL  WEAK
+  verification_after_action                         11.8%   59.2%    0.1%      HIGH  WEAK
+  branching_decisions                               11.7%   58.9%    0.1%      HIGH  WEAK
+  alternative_tool_selection                        17.6%   86.5%    0.6%    MEDIUM  WEAK
+  stopping_conditions                                0.9%    4.3%    0.0%      HIGH  MISSING
+  task_completion_reasoning                          4.6%   22.9%    0.1%      HIGH  MISSING
+  multi_step_workflow (3+ tc turns)                 18.7%   94.4%    0.1%      HIGH  WEAK
+  long_horizon_execution (5+ calls)                 15.9%   77.1%    0.8%    MEDIUM  WEAK
+  tool_output_memory                                10.9%   54.7%    0.1%  CRITICAL  WEAK
+  irreversible_action_awareness                      0.2%    1.1%    0.0%  CRITICAL  MISSING
+  handle_unavailable_tool                            0.8%    3.8%    0.0%      HIGH  MISSING
+  parallel_tool_calls                               48.7%   39.9%   50.9%       LOW  STRONG
+  error_escalation_to_user                           0.3%    1.4%    0.0%      HIGH  MISSING
+  chain_of_thought_reasoning                        19.8%  100.0%    0.0%    MEDIUM  WEAK
+  pagination_cursor_following                       10.0%   27.4%    5.7%       LOW  WEAK
+============================================================================
+  EXP4 DATASET REDESIGN PROPOSAL — ToolMind v2
+============================================================================
+
+  MISSING / CRITICAL GAPS (<5%):
+    irreversible_action_awareness                      0.2%
+    error_escalation_to_user                           0.3%
+    handle_unavailable_tool                            0.8%
+    stopping_conditions                                0.9%
+    clarification                                      3.6%
+    tool_result_reasoning                              3.7%
+    planning                                           3.7%
+    state_tracking                                     3.9%
+    schema_awareness                                   4.5%
+    task_completion_reasoning                          4.6%
+
+  WEAK (5-20%):
+    policy_compliance                                  5.1%
+    retry_after_failure                                5.5%
+    abstention                                         7.2%
+    pagination_cursor_following                       10.0%
+    tool_output_memory                                10.9%
+    branching_decisions                               11.7%
+    verification_after_action                         11.8%
+    user_confirmation_before_action                   13.0%
+    long_horizon_execution (5+ calls)                 15.9%
+    alternative_tool_selection                        17.6%
+    multi_step_workflow (3+ tc turns)                 18.7%
+    chain_of_thought_reasoning                        19.8%
+
+  STRONG (>=20%) — already well covered:
+    parallel_tool_calls                               48.7%
+----------------------------------------------------------------------------
+
+  RECOMMENDED NEW DATASET FAMILIES FOR EXP4
+  ==========================================
+
+  [A] ToolMind-Policy  (~3,000 examples, highest priority)
+      Goal: teach policy checks before acting and compliance refusals.
+      Capabilities targeted:
+        - policy_compliance
+        - user_confirmation_before_action
+        - irreversible_action_awareness
+        - abstention (policy-driven)
+      Construction:
+        - Synthetic retail/airline/banking scenarios
+        - Agent must lookup policy tool → enforce return window, refund limits
+        - Include: ask-confirm → user-says-yes → act; ask-confirm → user-says-no → stop
+        - Include: "return requested after 40 days" → cite policy → decline
+      Expected benchmark impact:
+        - TauBench retail: +15-25 pt (policy checks are a primary failure mode)
+
+  [B] ToolMind-Agent  (~4,000 examples, highest volume need)
+      Goal: teach multi-step task execution with state memory.
+      Capabilities targeted:
+        - planning
+        - state_tracking
+        - tool_output_memory (CRITICAL gap — carry IDs/tokens across calls)
+        - multi_step_workflow
+        - long_horizon_execution
+        - stopping_conditions
+        - task_completion_reasoning
+      Construction:
+        - 5-12 step workflows: lookup → decide → act → verify → summarise
+        - Each step MUST reuse output from prior step as argument
+        - Include explicit stopping turn: "all steps complete, here is summary"
+        - Mix: happy path + one retry mid-workflow
+      Expected benchmark impact:
+        - TauBench: +10-20 pt (multi-step execution is the second major gap)
+        - BFCL multi-turn: +5-10 pt
+
+  [C] ToolMind-Verification  (~2,000 examples)
+      Goal: teach act → verify → report pattern.
+      Capabilities targeted:
+        - verification_after_action
+        - error_escalation_to_user
+        - stopping_conditions
+        - task_completion_reasoning
+      Construction:
+        - After each destructive action (delete, send, submit), agent calls
+          a getter/status tool to confirm success
+        - Include: verify → find failure → retry or escalate
+        - Include: verify → success → explicitly say "task complete"
+      Expected benchmark impact:
+        - TauBench: +5-10 pt (verification and completion signalling)
+
+  [D] ToolMind-Schema  (~1,500 examples)
+      Goal: teach schema-error recovery without user intervention.
+      Capabilities targeted:
+        - schema_awareness
+        - retry_after_failure (schema-specific)
+        - alternative_tool_selection
+      Construction:
+        - Tool returns JSON schema error → agent reads error, corrects args,
+          retries in same turn (no user re-prompt)
+        - Cover: wrong type, missing required field, invalid enum value,
+                 extra unknown parameter, wrong arg name
+        - Include switching to alternative function when primary is wrong schema
+      Expected benchmark impact:
+        - BFCL: +3-5 pt on parameter error categories
+        - TauBench: secondary benefit
+
+  [E] ToolMind-Abstain  (~1,000 examples)
+      Goal: teach graceful abstention when task is impossible.
+      Capabilities targeted:
+        - abstention
+        - handle_unavailable_tool
+        - policy_compliance
+      Construction:
+        - No tool exists for the request → agent explains and offers alternatives
+        - Tool exists but user request violates policy → cite policy, decline
+        - Tool fails permanently (3 retries) → escalate to user
+      Expected benchmark impact:
+        - TauBench negation category: +5-8 pt
+        - Reduces hallucinated tool calls
+
+  ─────────────────────────────────────────────────────────────────────────
+  RECOMMENDED TOTAL BLEND FOR EXP4
+  ─────────────────────────────────────────────────────────────────────────
+
+  Component                  Count    % of blend    Notes
+  ─────────────────────────  ───────  ────────────  ────────────────────────
+  Prior blend (unchanged)    40,497     53%          xLAM + ToolACE base
+  ToolMind-10k (current)     10,000     13%          keep; good multi-turn
+  ToolMind-Policy (new)       3,000      4%          highest-priority gap
+  ToolMind-Agent  (new)       4,000      5%          state & long-horizon
+  ToolMind-Verification (new) 2,000      3%          verify+complete signal
+  ToolMind-Schema (new)       1,500      2%          schema error recovery
+  ToolMind-Abstain (new)      1,000      1%          abstention signal
+  ─────────────────────────  ───────  ────────────  ────────────────────────
+  TOTAL                      61,997    100%
+
+  ─────────────────────────────────────────────────────────────────────────
+  PRIORITIZED ROADMAP
+  ─────────────────────────────────────────────────────────────────────────
+
+  Priority 1 (immediate, before EXP4):
+    -> ToolMind-Policy (3k): biggest TauBench signal, fastest to synthesise
+    -> ToolMind-Agent  (4k): fixes state_tracking + tool_output_memory gaps
+
+  Priority 2 (can train EXP4 without, add for EXP5):
+    -> ToolMind-Verification (2k)
+    -> ToolMind-Schema (1.5k)
+
+  Priority 3 (EXP5+):
+    -> ToolMind-Abstain (1k)
+
+  Synthetic generation notes:
+    - Use claude-opus-4-8 as the generator (strong policy + multi-step)
+    - Seed with domain schemas: retail (orders/refunds), travel (bookings),
+      finance (accounts/transfers), HR (leave/payroll)
+    - Each ToolMind-Policy example MUST include: policy_text tool → read →
+      enforce → respond
+    - Each ToolMind-Agent example MUST carry at least one ID/token from
+      step N to step N+1 as a hard constraint during generation
+    - Validate with this audit script before blending
+
+============================================================================
+  CROSS-SOURCE SUMMARY — All vs ToolMind vs Base
+============================================================================
+
+  Capability                                         All%     TM%   Base%   TM delta
+  ------------------------------------------------ ------  ------  ------  ---------
+  planning                                           3.7%   18.7%    0.0%     +18.7% <<<
+  state_tracking                                     3.9%   19.8%    0.0%     +19.7% <<<
+  tool_result_reasoning                              3.7%   18.4%    0.0%     +18.4% <<<
+  user_confirmation_before_action                   13.0%   65.7%    0.0%     +65.7% <<<
+  clarification                                      3.6%   18.1%    0.0%     +18.0% <<<
+  retry_after_failure                                5.5%   27.9%    0.0%     +27.9% <<<
+  schema_awareness                                   4.5%   22.6%    0.0%     +22.6% <<<
+  abstention                                         7.2%   34.1%    0.6%     +33.5% <<<
+  policy_compliance                                  5.1%   25.3%    0.1%     +25.2% <<<
+  verification_after_action                         11.8%   59.2%    0.1%     +59.1% <<<
+  branching_decisions                               11.7%   58.9%    0.1%     +58.8% <<<
+  alternative_tool_selection                        17.6%   86.5%    0.6%     +85.9% <<<
+  stopping_conditions                                0.9%    4.3%    0.0%      +4.3%
+  task_completion_reasoning                          4.6%   22.9%    0.1%     +22.9% <<<
+  multi_step_workflow (3+ tc turns)                 18.7%   94.4%    0.1%     +94.3% <<<
+  long_horizon_execution (5+ calls)                 15.9%   77.1%    0.8%     +76.4% <<<
+  tool_output_memory                                10.9%   54.7%    0.1%     +54.6% <<<
+  irreversible_action_awareness                      0.2%    1.1%    0.0%      +1.1%
+  handle_unavailable_tool                            0.8%    3.8%    0.0%      +3.8%
+  parallel_tool_calls                               48.7%   39.9%   50.9%     -10.9% <<<
+  error_escalation_to_user                           0.3%    1.4%    0.0%      +1.4%
+  chain_of_thought_reasoning                        19.8%  100.0%    0.0%    +100.0% <<<
+  pagination_cursor_following                       10.0%   27.4%    5.7%     +21.7% <<<
+
+Done.

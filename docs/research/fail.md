@@ -584,3 +584,7 @@
   gains (~+1 point each across 4 categories representing the majority of benchmark weight) are  
   offset by the miss_func regression (-6.5), which is a high-weight category where the training 
   dataset provided near-zero positive signal and ToolMind provided substantial counter-signal.  
+
+ToolMind is very good at teaching "recover and continue."
+
+BFCL miss_func rewards "recognize absence and stop."
