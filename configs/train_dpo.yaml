@@ -1,0 +1,69 @@
+# =============================================================================
+# train_dpo.yaml — Stage-2 DPO preference alignment (optional add-on)
+# =============================================================================
+# Aligns the EXP-3 SFT model against programmatic preference pairs that penalize
+# argument hallucination, missing required args, and wrong-tool selection.
+#
+# Starts from the MERGED full SFT model (not a LoRA adapter) so DPOTrainer can
+# use the base weights with the adapter disabled as the implicit reference
+# policy — only one 16 GB model is resident. See docs/research/dpo_experiment.md.
+#
+# Build the preference data first:
+#   python scripts/build_preference_data.py --config configs/train_dpo.yaml \
+#       --input data/train/processed/train_with_toolmind_10k.jsonl \
+#       --out data/train/preference/dpo_pairs.jsonl
+# Then:
+#   python scripts/train_dpo.py --config configs/train_dpo.yaml
+# =============================================================================
+
+extends: train_common.yaml
+
+run_name: dpo_toolmind_exp3
+output_subdir: dpo_toolmind_exp3
+
+model:
+  # Full merged SFT checkpoint = policy init + frozen reference.
+  name: ./outputs/merged_toolmind_exp3_step600
+  # sdpa is always available and avoids the FA4 monkeypatch in this isolated path.
+  # (FlashAttention2 is not installed in this env; FA4 needs the trainer.py patch.)
+  attn_implementation: sdpa
+
+quantization:
+  mode: none
+
+data:
+  preference_file: ./data/train/preference/dpo_pairs.jsonl
+  preference_val_file: ./data/train/preference/dpo_pairs_val.jsonl
+
+train:
+  num_train_epochs: 1
+  learning_rate: 5.0e-5          # << SFT's 2e-4 — DPO needs a much smaller step
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.1
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 4
+  gradient_accumulation_steps: 4 # effective batch = 16
+  bf16: true
+  fp16: false
+  torch_compile: false           # safer with DPO's dual forward; revisit later
+  gradient_checkpointing: true
+  optim: adamw_torch_fused
+
+  logging_steps: 10
+  eval_strategy: steps
+  eval_steps: 100
+  save_strategy: steps
+  save_steps: 200
+  save_total_limit: 3
+  report_to: ["wandb"]
+  load_best_model_at_end: false
+
+  # ---- DPO-specific (DPOConfig fields) ----
+  beta: 0.1                      # KL strength; raise to 0.3 if single-turn regresses
+  loss_type: sigmoid             # vanilla DPO
+  max_length: 4096               # total prompt+completion cap (TRL 1.5.1 has no max_prompt_length)
+
+tracking:
+  use_wandb: true
+  project: toolcall_lm
+  tags: ["dpo", "preference", "toolmind-exp3", "qwen3-8b"]

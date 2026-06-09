@@ -445,8 +445,7 @@ The recommended experimental order:
    → Determines whether data composition alone restores multi-turn
 
 2. Run DoRA 50-step sanity check
-   python scripts/train.py --config configs/train_dora_bf16.yaml \
-       train.max_steps=50 run_name=dora_bf16_sanity50
+   python scripts/train.py --config configs/train_dora_bf16_sanity50.yaml
    → Verify training loop runs without error, measure throughput
 
 3. Run full DoRA training (3 epochs on same dataset as LoRA baseline)

@@ -1,0 +1,20 @@
+# =============================================================================
+# eval_dpo_bfcl.yaml — BFCL evaluation of the post-DPO merged model
+# =============================================================================
+# After DPO + merge_adapter.py, point local_model_path at the merged DPO model
+# and compare against the EXP-3 SFT baseline (outputs/merged_toolmind_exp3_step600).
+#
+#   python scripts/merge_adapter.py \
+#       outputs/merged_toolmind_exp3_step600 \
+#       outputs/checkpoints/dpo_toolmind_exp3/final \
+#       outputs/merged_dpo_toolmind_exp3
+#   python scripts/eval_bfcl.py --config configs/eval_dpo_bfcl.yaml
+# =============================================================================
+
+extends: eval_bfcl.yaml
+
+eval:
+  local_model_path: "outputs/merged_dpo_toolmind_exp3"
+  results_subdir: dpo_toolmind_exp3
+  metrics_subdir: dpo_toolmind_exp3
+  run_failure_analysis: true

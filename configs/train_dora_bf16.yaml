@@ -17,8 +17,7 @@
 #     Mixing DoRA with quantized base weights is unsupported for clean merging.
 #
 # To launch a 50-step sanity run after smoke test passes:
-#   python scripts/train.py --config configs/train_dora_bf16.yaml \
-#       train.max_steps=50
+#   python scripts/train.py --config configs/train_dora_bf16_sanity50.yaml
 # =============================================================================
 
 extends: train_lora.yaml

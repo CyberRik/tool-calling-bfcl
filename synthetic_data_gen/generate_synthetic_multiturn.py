@@ -61,9 +61,9 @@ Use this exact structure:
 {{
   "messages": [
     {{"role": "user", "content": "<realistic user request>"}},
-    {{"role": "assistant", "tool_calls": [{{"id": "call_0", "type": "function", "function": {{"name": "<exact tool name from above>", "arguments": "<args as a JSON-encoded string>"}}}}]}},
+    {{"role": "assistant", "tool_calls": [{{"id": "call_0", "type": "function", "function": {{"name": "<exact tool name from above>", "arguments": {{"<param>": "<wrong value>"}}}}}}]}},
     {{"role": "tool", "content": "<error message>", "tool_call_id": "call_0"}},
-    {{"role": "assistant", "tool_calls": [{{"id": "call_1", "type": "function", "function": {{"name": "<same tool name>", "arguments": "<corrected args as a JSON-encoded string>"}}}}]}},
+    {{"role": "assistant", "tool_calls": [{{"id": "call_1", "type": "function", "function": {{"name": "<same tool name>", "arguments": {{"<param>": "<corrected value>"}}}}}}]}},
     {{"role": "tool", "content": "<success result>", "tool_call_id": "call_1"}},
     {{"role": "assistant", "content": "[]"}}
   ]
@@ -71,7 +71,8 @@ Use this exact structure:
 
 Hard requirements:
 - "name" must exactly match one of the tool names listed above.
-- "arguments" must be a JSON-encoded string, e.g. "{{\\"param\\": \\"value\\"}}".
+- "arguments" must be a plain JSON object, e.g. {{"param": "value"}} — NOT a
+  string, and do NOT escape the inner quotes.
 - The fix in call_1 must directly address the specific error from call_0.
 - Do not add any keys beyond those shown.
 """
@@ -140,15 +141,21 @@ def _validate(obj: dict, tool_names: set[str]) -> str | None:
                 name = fn.get("name", "")
                 if name not in tool_names:
                     return f"unknown tool name: {name!r}"
+                # Accept arguments either as a real JSON object (preferred —
+                # easy for the teacher) or a JSON-encoded string (legacy). The
+                # _convert_openai_chat converter json.dumps() dict args anyway.
                 args = fn.get("arguments")
-                if not isinstance(args, str):
-                    return "arguments must be a JSON string, not a dict"
-                try:
-                    parsed_args = json.loads(args)
-                except json.JSONDecodeError:
-                    return "arguments is not valid JSON"
+                if isinstance(args, dict):
+                    parsed_args = args
+                elif isinstance(args, str):
+                    try:
+                        parsed_args = json.loads(args)
+                    except json.JSONDecodeError:
+                        return "arguments string is not valid JSON"
+                else:
+                    return "arguments must be an object or JSON string"
                 if not isinstance(parsed_args, dict):
-                    return "arguments JSON must be an object {}"
+                    return "arguments must decode to an object {}"
 
         if role == "tool":
             if not m.get("tool_call_id"):
@@ -186,8 +193,25 @@ def main() -> None:
         default="/home/team-a/Desktop/qwen2.5-72b-instruct-awq",
         help="Path to the teacher model.",
     )
-    parser.add_argument("--gpu-memory-utilization", type=float, default=0.85)
+    parser.add_argument("--gpu-memory-utilization", type=float, default=0.90)
     parser.add_argument("--seed", type=int, default=42)
+    # --- vLLM / GB10 (DGX Spark) tuning knobs ---------------------------------
+    parser.add_argument("--quantization", type=str, default="awq_marlin",
+                        help="awq_marlin is faster than plain awq on this model.")
+    parser.add_argument("--max-model-len", type=int, default=12288,
+                        help="Cap context to raise batched concurrency; multiturn "
+                             "prompts carry 4 tool schemas + 1024 out tokens.")
+    parser.add_argument("--max-num-seqs", type=int, default=48,
+                        help="Concurrent sequences vLLM batches per step.")
+    parser.add_argument("--enforce-eager", action="store_true",
+                        help="Skip the ~5 min CUDA-graph capture (use for small "
+                             "dev/test runs; omit for large batches).")
+    parser.add_argument("--max-tokens", type=int, default=2048,
+                        help="Output token budget. 6-message multiturn JSON can "
+                             "exceed 1024 and get truncated mid-object.")
+    parser.add_argument("--dump-rejects", type=Path, default=None,
+                        help="If set, write raw rejected generations here for "
+                             "diagnosis (one JSON object per line).")
     args = parser.parse_args()
 
     rng = random.Random(args.seed)
@@ -213,10 +237,15 @@ def main() -> None:
     print(f"Loading teacher: {args.model}")
     llm = LLM(
         model=args.model,
-        quantization="awq",
+        quantization=args.quantization,
         gpu_memory_utilization=args.gpu_memory_utilization,
+        max_model_len=args.max_model_len,
+        max_num_seqs=args.max_num_seqs,
+        enforce_eager=args.enforce_eager,
+        seed=args.seed,
     )
-    sampling_params = SamplingParams(temperature=0.7, max_tokens=1024)
+    sampling_params = SamplingParams(temperature=0.7, top_p=0.9,
+                                     max_tokens=args.max_tokens)
 
     # One prompt per example, each with a fresh random tool sample
     tool_samples = [
@@ -232,6 +261,7 @@ def main() -> None:
     written = 0
     rejected = 0
     reject_reasons: dict[str, int] = {}
+    rejects: list[dict] = []
 
     with open(args.output, "a", encoding="utf-8") as fh:
         for tools, out in zip(tool_samples, outputs):
@@ -241,6 +271,7 @@ def main() -> None:
                 rejected += 1
                 bucket = "json_parse_failed"
                 reject_reasons[bucket] = reject_reasons.get(bucket, 0) + 1
+                rejects.append({"reason": bucket, "raw": raw_text})
                 continue
 
             tool_names = {t["function"]["name"] for t in tools}
@@ -249,12 +280,20 @@ def main() -> None:
                 rejected += 1
                 bucket = err[:80]
                 reject_reasons[bucket] = reject_reasons.get(bucket, 0) + 1
+                rejects.append({"reason": bucket, "raw": raw_text})
                 continue
 
             # Attach the tool specs so _convert_openai_chat sees a complete row
             obj["tools"] = tools
             fh.write(json.dumps(obj, ensure_ascii=False) + "\n")
             written += 1
+
+    if args.dump_rejects and rejects:
+        args.dump_rejects.parent.mkdir(parents=True, exist_ok=True)
+        with open(args.dump_rejects, "w", encoding="utf-8") as rf:
+            for r in rejects:
+                rf.write(json.dumps(r, ensure_ascii=False) + "\n")
+        print(f"Wrote {len(rejects)} raw rejects to {args.dump_rejects}")
 
     print(f"\nDone: {written} written, {rejected} rejected")
     if reject_reasons:

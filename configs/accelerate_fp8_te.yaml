@@ -1,0 +1,40 @@
+# =============================================================================
+# accelerate_fp8_te.yaml — Accelerate launch config for FP8 (Transformer Engine)
+# =============================================================================
+# This stack's transformers/TRL build does NOT expose an `fp8` TrainingArguments
+# field, so FP8 is enabled the supported way: launch scripts/train.py under
+# `accelerate launch` with mixed_precision=fp8 and the TE backend. HF Trainer
+# picks up the already-initialised FP8 AcceleratorState automatically.
+#
+#   accelerate launch --config_file configs/accelerate_fp8_te.yaml \
+#       scripts/train.py -c configs/train_fp8_bench.yaml
+#
+# Notes for the GB10 (Blackwell sm_121):
+#   - backend: TE  -> Transformer Engine (installed, native Blackwell FP8).
+#   - fp8_format: HYBRID -> E4M3 forward, E5M2 backward (standard for training).
+#   - accelerate's TE convert_model swaps eligible nn.Linear -> te.Linear and
+#     SKIPS layers whose in/out dims aren't divisible by 16 — so small LoRA
+#     adapter matrices (rank 8/16/32) stay nn.Linear while the big frozen base
+#     GEMMs get FP8. That's where the speedup comes from.
+#   - Later optimisation: set use_mxfp8_block_scaling: true to try Blackwell's
+#     native MXFP8 block scaling instead of delayed scaling.
+# =============================================================================
+compute_environment: LOCAL_MACHINE
+distributed_type: 'NO'
+mixed_precision: fp8
+fp8_config:
+  backend: TE
+  fp8_format: HYBRID
+  amax_history_len: 16
+  amax_compute_algo: max
+  margin: 0
+  interval: 1
+  override_linear_precision: [false, false, false]
+  use_autocast_during_eval: false
+num_processes: 1
+num_machines: 1
+machine_rank: 0
+gpu_ids: all
+main_training_function: main
+use_cpu: false
+debug: false

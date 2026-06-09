@@ -145,6 +145,27 @@ def resize_model_embeddings(
     return after - before
 
 
+def _assert_model_path_exists(model_name: str) -> None:
+    """Raise a clear error when model_name looks like a local path that doesn't exist.
+
+    Newer huggingface_hub validates the path string as a Hub repo ID. Absolute
+    paths (e.g. /home/user/Desktop/foo/model) have multiple slashes and fail
+    that validation. When transformers falls through to hub download for a
+    non-existent local path, the resulting error is completely misleading.
+    This check surfaces the real problem early.
+    """
+    p = Path(model_name)
+    if p.is_absolute() and not p.is_dir():
+        raise FileNotFoundError(
+            f"BASE_MODEL path does not exist on this machine: {model_name!r}\n"
+            "Options:\n"
+            "  1. Fix the path in .env: BASE_MODEL=<correct local directory>\n"
+            "  2. Use a Hub ID instead: BASE_MODEL=Qwen/Qwen3-8B\n"
+            "To find where the model was cached:\n"
+            "  find ~ -name 'config.json' -path '*/Qwen3*' 2>/dev/null | head -5"
+        )
+
+
 def load_training_tokenizer(
     model_name: str,
     *,
@@ -154,7 +175,11 @@ def load_training_tokenizer(
     use_training_template: bool = True,
 ) -> PreTrainedTokenizerBase:
     """Load tokenizer, add pad token, optionally install training chat template."""
-    tokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=trust_remote_code)
+    _assert_model_path_exists(model_name)
+    tokenizer = AutoTokenizer.from_pretrained(
+        model_name,
+        trust_remote_code=trust_remote_code,
+    )
     tokenizer.padding_side = padding_side
     add_dedicated_pad_token(tokenizer, pad_token=pad_token)
     if use_training_template:
