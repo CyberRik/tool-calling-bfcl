@@ -34,21 +34,43 @@ Results are written to:
 
 from __future__ import annotations
 
-import json
+import os
 import sys
 from pathlib import Path
 from typing import Optional
 
 import typer
+from dotenv import load_dotenv
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT / "src"))
 
 from toolcall_lm.eval.taubench_runner import run_taubench
+from toolcall_lm.tracking import wandb_setup
 from toolcall_lm.utils.logging import setup_logging
 
+load_dotenv()
 app = typer.Typer(add_completion=False, no_args_is_help=True)
+
+
+def _flatten_for_wandb(summary: dict) -> dict:
+    """Flatten the TauBench summary dict into a flat metric namespace for W&B."""
+    flat: dict[str, float] = {}
+    for domain, metrics in summary.get("domains", {}).items():
+        sr = metrics.get("success_rate")
+        if sr is not None:
+            flat[f"taubench/{domain}/success_rate"] = sr
+        flat[f"taubench/{domain}/n_tasks"] = metrics.get("n_tasks", 0)
+        flat[f"taubench/{domain}/n_results"] = metrics.get("n_results", 0)
+        for k_label, score in metrics.get("pass_hat_k", {}).items():
+            flat[f"taubench/{domain}/pass_hat_{k_label}"] = score
+    avg = summary.get("aggregate", {}).get("avg_success_rate")
+    if avg is not None:
+        flat["taubench/aggregate/avg_success_rate"] = avg
+    if summary.get("runtime_seconds") is not None:
+        flat["taubench/runtime_seconds"] = summary["runtime_seconds"]
+    return flat
 
 
 @app.command()
@@ -85,6 +107,14 @@ def main(
         False, "--smoke-test",
         help="Run only task 0 on retail. Verifies server + TauBench connectivity. ~2 min.",
     ),
+    no_wandb: bool = typer.Option(
+        False, "--no-wandb",
+        help="Disable Weights & Biases logging for this run (e.g. for smoke tests).",
+    ),
+    run_name: Optional[str] = typer.Option(
+        None, "--run-name",
+        help="W&B run name. Defaults to taubench_<model>_<domains>.",
+    ),
 ) -> None:
     """Evaluate a ToolCallLM model on TauBench.
 
@@ -101,6 +131,24 @@ def main(
         typer.echo(f"[error] Unknown domain '{domain}'. Use: retail | airline | both", err=True)
         raise typer.Exit(1)
 
+    # --no-wandb (or a smoke test) flips WANDB_MODE so wandb_setup degrades to no-ops.
+    if no_wandb or smoke_test:
+        os.environ["WANDB_MODE"] = "disabled"
+
+    wandb_name = run_name or f"taubench_{Path(model_path).name}_{'-'.join(domains)}"
+    wandb_setup.init_run(
+        project="toolcall_lm",
+        name=wandb_name,
+        config={
+            "model_path": model_path,
+            "domains": domains,
+            "num_trials": num_trials,
+            "user_provider": user_provider,
+            "smoke_test": smoke_test,
+        },
+        tags=["taubench"],
+    )
+
     summary = run_taubench(
         model_path=model_path,
         domains=domains,
@@ -111,6 +159,9 @@ def main(
         user_provider=user_provider,
         smoke_test=smoke_test,
     )
+
+    wandb_setup.log_metrics(_flatten_for_wandb(summary))
+    wandb_setup.finish_run()
 
     typer.echo("\n=== TauBench Results ===")
     for domain_name, metrics in summary.get("domains", {}).items():

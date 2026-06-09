@@ -3,7 +3,7 @@ extends: eval_bfcl.yaml
 eval:
   # Merged toolmind exp3 model (checkpoint-600 merged via merge_adapter.py).
   # Base: merged_qwen3_blended_exp2_1 + LoRA from checkpoint-600.
-  local_model_path: outputs/merged_toolmind_exp3_step600
+  local_model_path: outputs/merged_toolmind_exp3_final
 
   # No adapter needed — weights are already merged.
   adapter_path: null
@@ -13,8 +13,8 @@ eval:
   bfcl_model_name: "Qwen/Qwen3-8B"
 
   # Output dirs scoped to this exact checkpoint so results are never overwritten.
-  results_subdir: bfcl_results_toolmind_exp3_step600
-  metrics_subdir: bfcl_metrics_toolmind_exp3_step600
+  results_subdir: bfcl_results_toolmind_exp3_full
+  metrics_subdir: bfcl_metrics_toolmind_exp3_full
 
   # Analyse failures after scoring — useful for diagnosing remaining weaknesses.
   run_failure_analysis: true

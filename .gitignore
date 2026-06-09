@@ -23,6 +23,10 @@ tests/
 # Generated model checkpoints and eval artifacts
 outputs/merged_*/
 outputs/taubench_smoke/
+outputs/taubench_smoke_*/
+outputs/taubench_exp3_final/
+outputs/bfcl_metrics_*/
+outputs/bfcl_results_*/
 
 
 

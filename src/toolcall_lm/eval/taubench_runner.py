@@ -152,11 +152,17 @@ def _start_server(model_path: Path, port: int) -> subprocess.Popen:
     vllm_bin = str(Path(sys.executable).parent / "vllm")
     cmd = [
         vllm_bin, "serve", str(model_path),
+        "--served-model-name", model_path.name,
         "--port", str(port),
         "--dtype", "auto",
         "--max-model-len", "8192",
         "--gpu-memory-utilization", "0.85",
         "--trust-remote-code",
+        # TauBench's tool-calling agent sends tool_choice="auto"; vLLM's
+        # OpenAI server only honors that when tool parsing is enabled.
+        # The merged model emits Hermes-style <tool_call> JSON (Qwen3).
+        "--enable-auto-tool-choice",
+        "--tool-call-parser", "hermes",
     ]
     log.info("Starting vLLM server: %s", " ".join(cmd))
     return subprocess.Popen(cmd, cwd=str(REPO_ROOT))

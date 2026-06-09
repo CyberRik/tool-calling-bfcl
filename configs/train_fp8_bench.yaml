@@ -1,0 +1,54 @@
+# =============================================================================
+# train_fp8_bench.yaml — apples-to-apples bf16 vs FP8 step-time benchmark
+# =============================================================================
+# Run the SAME config in both arms; only the launcher differs:
+#
+#   bf16 baseline:
+#     python scripts/train.py -c configs/train_fp8_bench.yaml \
+#       2>&1 | tee runtime/bench_bf16.log
+#
+#   FP8 (Transformer Engine):
+#     accelerate launch --config_file configs/accelerate_fp8_te.yaml \
+#       scripts/train.py -c configs/train_fp8_bench.yaml \
+#       2>&1 | tee runtime/bench_fp8.log
+#
+# Compare the `train_samples_per_second` / `train_runtime` Trainer prints at the
+# end of each run. attn is pinned to sdpa so FP8 is the ONLY variable between
+# arms (switch to flash_attention_4 later if you want, but keep it equal).
+#
+# NOTE: run from the parent venv (source /home/team-a/Desktop/ToolCallLM_finetune/.venv/bin/activate).
+# =============================================================================
+
+# Plain LoRA (NOT DoRA) on purpose: the benchmark measures the relative GEMM
+# speedup from FP8, which is independent of LoRA-vs-DoRA. DoRA reads
+# base_layer.weight for its weight decomposition, which could interact with the
+# te.Linear swap — validate DoRA+FP8 separately after this baseline works.
+extends: train_lora.yaml
+
+run_name: fp8_bench
+output_subdir: fp8_bench
+
+model:
+  # Isolate FP8 as the only difference between arms; same backend for both.
+  attn_implementation: sdpa
+
+data:
+  val_fraction: 0.05
+  drop_overlong: true
+  split_seed: 1234
+  max_train_examples: 256
+  max_val_examples: 20
+
+train:
+  # 60 steps amortises FP8's first-step amax calibration so steady-state shows.
+  max_steps: 60
+  per_device_train_batch_size: 2     # enough GEMM work for FP8 to matter
+  gradient_accumulation_steps: 1
+  logging_steps: 5
+  eval_strategy: "no"
+  save_strategy: "no"
+  warmup_ratio: 0.0
+  load_best_model_at_end: false
+  gradient_checkpointing: false       # keep compute on-chip; cleaner timing
+  torch_compile: false
+  report_to: ["none"]

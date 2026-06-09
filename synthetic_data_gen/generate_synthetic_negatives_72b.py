@@ -36,7 +36,27 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # Prompt construction
 # ---------------------------------------------------------------------------
 
-def _build_prompt(tools: list[dict]) -> str:
+# Rotating category hints force topical diversity. Without this, the teacher
+# fixates on whatever single example is in the prompt (it will literally emit
+# "What is the boiling point of water?" every time), producing near-duplicate
+# rows that are worthless as training data.
+NEGATIVE_CATEGORIES = [
+    "a general science or nature fact question",
+    "a creative writing request (a short poem, haiku, or micro-story)",
+    "a multi-step arithmetic or math word problem",
+    "a history or geography question",
+    "a cooking, baking, or recipe question",
+    "a language question (a definition, etymology, or translation)",
+    "casual small talk or an opinion/preference question",
+    "a personal-advice or how-to-in-real-life question",
+    "a philosophy, ethics, or 'what would happen if' thought experiment",
+    "an explanation of a concept (science, tech, or culture) in plain words",
+    "a sports, music, film, or pop-culture trivia question",
+    "a riddle, brain-teaser, or word game",
+]
+
+
+def _build_prompt(tools: list[dict], category: str) -> str:
     tools_json = json.dumps(tools, indent=2, ensure_ascii=False)
     return f"""\
 You are an expert training-data generator for tool-calling AI systems.
@@ -45,9 +65,12 @@ Available tools:
 {tools_json}
 
 Generate ONE conversation where the user asks something that CANNOT be
-answered using any of the tools above. Good out-of-domain examples include:
-general knowledge questions ("What is the boiling point of water?"),
-creative tasks ("Write a haiku about autumn"), arithmetic, casual chat.
+answered using any of the tools above. For THIS example, the user's query
+must be: {category}.
+
+Invent a fresh, specific question of that kind — do not reuse a generic
+textbook example. The query must be clearly unrelated to what the listed
+tools do.
 
 The assistant must respond in plain text only — either answering from
 general knowledge or politely explaining the tools are not relevant.
@@ -150,8 +173,19 @@ def main() -> None:
         default="/home/team-a/Desktop/qwen2.5-72b-instruct-awq",
         help="Path to the teacher model.",
     )
-    parser.add_argument("--gpu-memory-utilization", type=float, default=0.85)
+    parser.add_argument("--gpu-memory-utilization", type=float, default=0.90)
     parser.add_argument("--seed", type=int, default=42)
+    # --- vLLM / GB10 (DGX Spark) tuning knobs ---------------------------------
+    parser.add_argument("--quantization", type=str, default="awq_marlin",
+                        help="awq_marlin is faster than plain awq on this model.")
+    parser.add_argument("--max-model-len", type=int, default=8192,
+                        help="Cap context to raise batched concurrency; these "
+                             "prompts are short (3 tools + 512 out tokens).")
+    parser.add_argument("--max-num-seqs", type=int, default=64,
+                        help="Concurrent sequences vLLM batches per step.")
+    parser.add_argument("--enforce-eager", action="store_true",
+                        help="Skip the ~5 min CUDA-graph capture (use for small "
+                             "dev/test runs; omit for large batches).")
     args = parser.parse_args()
 
     rng = random.Random(args.seed)
@@ -177,16 +211,30 @@ def main() -> None:
     print(f"Loading teacher: {args.model}")
     llm = LLM(
         model=args.model,
-        quantization="awq",
+        quantization=args.quantization,
         gpu_memory_utilization=args.gpu_memory_utilization,
+        max_model_len=args.max_model_len,
+        max_num_seqs=args.max_num_seqs,
+        enforce_eager=args.enforce_eager,
+        seed=args.seed,
     )
-    sampling_params = SamplingParams(temperature=0.8, max_tokens=512)
+    sampling_params = SamplingParams(temperature=0.8, top_p=0.95, max_tokens=512)
 
     tool_samples = [
         sample_tools(pool, args.tools_per_example, rng)
         for _ in range(args.num_examples)
     ]
-    prompts = [_build_prompt(tools) for tools in tool_samples]
+    # Rotate category hints (cycling) so the generated queries stay diverse
+    # rather than collapsing onto a single example.
+    categories = [
+        NEGATIVE_CATEGORIES[i % len(NEGATIVE_CATEGORIES)]
+        for i in range(args.num_examples)
+    ]
+    rng.shuffle(categories)
+    prompts = [
+        _build_prompt(tools, cat)
+        for tools, cat in zip(tool_samples, categories)
+    ]
 
     print(f"Generating {args.num_examples} examples …")
     outputs = llm.generate(prompts, sampling_params)
