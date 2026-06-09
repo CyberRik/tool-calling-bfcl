@@ -1,0 +1,1289 @@
+[
+  {
+    "task_id": 0,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_order_details",
+      "get_product_details",
+      "get_product_details",
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 1,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_order_details",
+      "get_product_details",
+      "get_product_details",
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 2,
+    "category": "K. POLICY_OR_CONSTRAINT_FAILURE",
+    "explanation": "Model failed to authenticate the user at the start of the conversation.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_product_details",
+      "list_all_product_types",
+      "get_product_details",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_product_details",
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 3,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_product_details",
+      "list_all_product_types",
+      "get_product_details",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_product_details",
+      "get_user_details",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 4,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_product_details",
+      "list_all_product_types",
+      "get_product_details",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_product_details",
+      "get_user_details",
+      "modify_pending_order_items",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 5,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_product_details",
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 6,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_product_details",
+      "get_product_details",
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 7,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in exchange_delivered_order_items.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_product_details",
+      "get_product_details",
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 8,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_product_details",
+      "get_product_details",
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 9,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_product_details",
+      "get_product_details",
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 10,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_email",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "transfer_to_human_agents"
+    ]
+  },
+  {
+    "task_id": 11,
+    "category": "A. WRONG_TOOL",
+    "explanation": "Model prematurely transferred to a human agent instead of handling the task.",
+    "expected_actions": [
+      "find_user_id_by_email",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "return_delivered_order_items",
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 12,
+    "category": "B. MISSING_TOOL_CALL",
+    "explanation": "Model engaged in conversation but never called any tools.",
+    "expected_actions": [
+      "find_user_id_by_email",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "return_delivered_order_items",
+      "transfer_to_human_agents"
+    ]
+  },
+  {
+    "task_id": 13,
+    "category": "M. OTHER",
+    "explanation": "Empty trajectory",
+    "expected_actions": []
+  },
+  {
+    "task_id": 14,
+    "category": "A. WRONG_TOOL",
+    "explanation": "Model prematurely transferred to a human agent instead of handling the task.",
+    "expected_actions": [
+      "find_user_id_by_email",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "return_delivered_order_items",
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 15,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_product_details",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 16,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in get_order_details.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "calculate",
+      "cancel_pending_order",
+      "cancel_pending_order",
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 17,
+    "category": "M. OTHER",
+    "explanation": "Empty trajectory",
+    "expected_actions": []
+  },
+  {
+    "task_id": 18,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_product_details",
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 19,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in return_delivered_order_items.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_product_details",
+      "get_product_details",
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 20,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_product_details",
+      "get_product_details",
+      "get_product_details",
+      "get_product_details",
+      "modify_pending_order_items",
+      "get_order_details"
+    ]
+  },
+  {
+    "task_id": 21,
+    "category": "A. WRONG_TOOL",
+    "explanation": "Model prematurely transferred to a human agent instead of handling the task.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_product_details",
+      "get_product_details",
+      "get_product_details",
+      "get_product_details",
+      "get_product_details",
+      "calculate",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 22,
+    "category": "H. PREMATURE_TERMINATION",
+    "explanation": "The conversation ended prematurely before the task was completed.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "modify_user_address",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "modify_pending_order_address",
+      "modify_user_address"
+    ]
+  },
+  {
+    "task_id": 23,
+    "category": "K. POLICY_OR_CONSTRAINT_FAILURE",
+    "explanation": "Model failed to authenticate the user at the start of the conversation.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_product_details",
+      "exchange_delivered_order_items",
+      "get_product_details",
+      "exchange_delivered_order_items",
+      "get_product_details",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 24,
+    "category": "B. MISSING_TOOL_CALL",
+    "explanation": "Model engaged in conversation but never called any tools.",
+    "expected_actions": []
+  },
+  {
+    "task_id": 25,
+    "category": "B. MISSING_TOOL_CALL",
+    "explanation": "Model engaged in conversation but never called any tools.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details"
+    ]
+  },
+  {
+    "task_id": 26,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model made excessive tool calls without resolving the task.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "return_delivered_order_items",
+      "transfer_to_human_agents"
+    ]
+  },
+  {
+    "task_id": 27,
+    "category": "A. WRONG_TOOL",
+    "explanation": "Model prematurely transferred to a human agent instead of handling the task.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_product_details",
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 28,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in get_order_details.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "return_delivered_order_items",
+      "return_delivered_order_items",
+      "return_delivered_order_items",
+      "get_order_details",
+      "calculate"
+    ]
+  },
+  {
+    "task_id": 29,
+    "category": "M. OTHER",
+    "explanation": "Empty trajectory",
+    "expected_actions": []
+  },
+  {
+    "task_id": 30,
+    "category": "M. OTHER",
+    "explanation": "Empty trajectory",
+    "expected_actions": []
+  },
+  {
+    "task_id": 31,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "cancel_pending_order",
+      "get_order_details",
+      "get_order_details",
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 32,
+    "category": "M. OTHER",
+    "explanation": "Empty trajectory",
+    "expected_actions": []
+  },
+  {
+    "task_id": 33,
+    "category": "M. OTHER",
+    "explanation": "Failed for unknown reasons not caught by simple heuristics.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "modify_user_address"
+    ]
+  },
+  {
+    "task_id": 34,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in get_order_details.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "modify_pending_order_address"
+    ]
+  },
+  {
+    "task_id": 35,
+    "category": "B. MISSING_TOOL_CALL",
+    "explanation": "Model engaged in conversation but never called any tools.",
+    "expected_actions": [
+      "find_user_id_by_email",
+      "find_user_id_by_email",
+      "get_user_details",
+      "get_order_details",
+      "get_product_details",
+      "return_delivered_order_items",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 36,
+    "category": "M. OTHER",
+    "explanation": "Failed for unknown reasons not caught by simple heuristics.",
+    "expected_actions": [
+      "find_user_id_by_email",
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_product_details",
+      "get_product_details",
+      "get_product_details",
+      "get_product_details",
+      "get_product_details",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 37,
+    "category": "M. OTHER",
+    "explanation": "Failed for unknown reasons not caught by simple heuristics.",
+    "expected_actions": [
+      "find_user_id_by_email",
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_product_details",
+      "get_product_details",
+      "get_product_details",
+      "get_product_details",
+      "get_product_details",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 38,
+    "category": "M. OTHER",
+    "explanation": "Failed for unknown reasons not caught by simple heuristics.",
+    "expected_actions": [
+      "find_user_id_by_email",
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_product_details",
+      "get_product_details",
+      "get_product_details",
+      "get_product_details",
+      "get_product_details",
+      "calculate",
+      "cancel_pending_order"
+    ]
+  },
+  {
+    "task_id": 39,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model made excessive tool calls without resolving the task.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "modify_user_address",
+      "list_all_product_types",
+      "get_product_details"
+    ]
+  },
+  {
+    "task_id": 40,
+    "category": "M. OTHER",
+    "explanation": "Failed for unknown reasons not caught by simple heuristics.",
+    "expected_actions": [
+      "find_user_id_by_email",
+      "get_user_details",
+      "get_order_details",
+      "modify_pending_order_payment"
+    ]
+  },
+  {
+    "task_id": 41,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model made excessive tool calls without resolving the task.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "modify_pending_order_address",
+      "modify_pending_order_address",
+      "modify_user_address",
+      "get_product_details",
+      "get_order_details",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 42,
+    "category": "M. OTHER",
+    "explanation": "Empty trajectory",
+    "expected_actions": []
+  },
+  {
+    "task_id": 43,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in get_order_details.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "modify_user_address"
+    ]
+  },
+  {
+    "task_id": 45,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_order_details",
+      "get_product_details",
+      "calculate",
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 46,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in get_order_details.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "calculate",
+      "return_delivered_order_items",
+      "calculate"
+    ]
+  },
+  {
+    "task_id": 47,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "calculate",
+      "return_delivered_order_items",
+      "calculate"
+    ]
+  },
+  {
+    "task_id": 48,
+    "category": "M. OTHER",
+    "explanation": "Empty trajectory",
+    "expected_actions": []
+  },
+  {
+    "task_id": 49,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in get_order_details.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_product_details",
+      "calculate",
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 50,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in cancel_pending_order.",
+    "expected_actions": [
+      "transfer_to_human_agents"
+    ]
+  },
+  {
+    "task_id": 51,
+    "category": "M. OTHER",
+    "explanation": "Empty trajectory",
+    "expected_actions": []
+  },
+  {
+    "task_id": 52,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_product_details",
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 53,
+    "category": "A. WRONG_TOOL",
+    "explanation": "Model prematurely transferred to a human agent instead of handling the task.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 54,
+    "category": "M. OTHER",
+    "explanation": "Failed for unknown reasons not caught by simple heuristics.",
+    "expected_actions": [
+      "find_user_id_by_email",
+      "find_user_id_by_email",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "cancel_pending_order",
+      "cancel_pending_order",
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 55,
+    "category": "M. OTHER",
+    "explanation": "Failed for unknown reasons not caught by simple heuristics.",
+    "expected_actions": [
+      "find_user_id_by_email",
+      "find_user_id_by_email",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "cancel_pending_order",
+      "cancel_pending_order",
+      "return_delivered_order_items",
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 56,
+    "category": "M. OTHER",
+    "explanation": "Failed for unknown reasons not caught by simple heuristics.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_product_details",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 57,
+    "category": "M. OTHER",
+    "explanation": "Empty trajectory",
+    "expected_actions": []
+  },
+  {
+    "task_id": 58,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_product_details",
+      "get_product_details",
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 59,
+    "category": "K. POLICY_OR_CONSTRAINT_FAILURE",
+    "explanation": "Model failed to authenticate the user at the start of the conversation.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_order_details",
+      "get_order_details",
+      "calculate",
+      "cancel_pending_order",
+      "modify_pending_order_address"
+    ]
+  },
+  {
+    "task_id": 60,
+    "category": "K. POLICY_OR_CONSTRAINT_FAILURE",
+    "explanation": "Model failed to authenticate the user at the start of the conversation.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_order_details",
+      "get_product_details",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 61,
+    "category": "K. POLICY_OR_CONSTRAINT_FAILURE",
+    "explanation": "Model failed to authenticate the user at the start of the conversation.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_order_details",
+      "get_product_details",
+      "calculate",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 62,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "list_all_product_types",
+      "get_product_details"
+    ]
+  },
+  {
+    "task_id": 63,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_product_details",
+      "calculate",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 64,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "get_order_details",
+      "get_product_details",
+      "exchange_delivered_order_items",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 65,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in get_order_details.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details"
+    ]
+  },
+  {
+    "task_id": 66,
+    "category": "M. OTHER",
+    "explanation": "Failed for unknown reasons not caught by simple heuristics.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "get_order_details",
+      "cancel_pending_order"
+    ]
+  },
+  {
+    "task_id": 67,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "find_user_id_by_name_zip",
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details"
+    ]
+  },
+  {
+    "task_id": 68,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details"
+    ]
+  },
+  {
+    "task_id": 69,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model made excessive tool calls without resolving the task.",
+    "expected_actions": [
+      "find_user_id_by_name_zip",
+      "get_user_details",
+      "get_order_details",
+      "cancel_pending_order"
+    ]
+  },
+  {
+    "task_id": 70,
+    "category": "K. POLICY_OR_CONSTRAINT_FAILURE",
+    "explanation": "Model failed to authenticate the user at the start of the conversation.",
+    "expected_actions": [
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 71,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model made excessive tool calls without resolving the task.",
+    "expected_actions": [
+      "modify_pending_order_address",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 72,
+    "category": "M. OTHER",
+    "explanation": "Failed for unknown reasons not caught by simple heuristics.",
+    "expected_actions": [
+      "modify_pending_order_address",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 73,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 74,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model made excessive tool calls without resolving the task.",
+    "expected_actions": [
+      "cancel_pending_order",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 75,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in exchange_delivered_order_items.",
+    "expected_actions": [
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 76,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model made excessive tool calls without resolving the task.",
+    "expected_actions": [
+      "cancel_pending_order",
+      "cancel_pending_order"
+    ]
+  },
+  {
+    "task_id": 77,
+    "category": "M. OTHER",
+    "explanation": "Empty trajectory",
+    "expected_actions": []
+  },
+  {
+    "task_id": 78,
+    "category": "K. POLICY_OR_CONSTRAINT_FAILURE",
+    "explanation": "Model failed to authenticate the user at the start of the conversation.",
+    "expected_actions": [
+      "modify_pending_order_address",
+      "modify_pending_order_items",
+      "cancel_pending_order"
+    ]
+  },
+  {
+    "task_id": 79,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 80,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 81,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in cancel_pending_order.",
+    "expected_actions": [
+      "cancel_pending_order",
+      "cancel_pending_order"
+    ]
+  },
+  {
+    "task_id": 82,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in get_order_details.",
+    "expected_actions": [
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 83,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in return_delivered_order_items.",
+    "expected_actions": [
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 84,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 85,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 86,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "modify_pending_order_items",
+      "modify_user_address"
+    ]
+  },
+  {
+    "task_id": 87,
+    "category": "K. POLICY_OR_CONSTRAINT_FAILURE",
+    "explanation": "Model failed to authenticate the user at the start of the conversation.",
+    "expected_actions": [
+      "modify_pending_order_address",
+      "modify_pending_order_address",
+      "modify_pending_order_address",
+      "modify_user_address"
+    ]
+  },
+  {
+    "task_id": 88,
+    "category": "M. OTHER",
+    "explanation": "Empty trajectory",
+    "expected_actions": []
+  },
+  {
+    "task_id": 89,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 90,
+    "category": "K. POLICY_OR_CONSTRAINT_FAILURE",
+    "explanation": "Model failed to authenticate the user at the start of the conversation.",
+    "expected_actions": [
+      "cancel_pending_order"
+    ]
+  },
+  {
+    "task_id": 91,
+    "category": "M. OTHER",
+    "explanation": "Empty trajectory",
+    "expected_actions": []
+  },
+  {
+    "task_id": 92,
+    "category": "M. OTHER",
+    "explanation": "Failed for unknown reasons not caught by simple heuristics.",
+    "expected_actions": [
+      "return_delivered_order_items",
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 93,
+    "category": "B. MISSING_TOOL_CALL",
+    "explanation": "Model engaged in conversation but never called any tools.",
+    "expected_actions": [
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 94,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 95,
+    "category": "M. OTHER",
+    "explanation": "Empty trajectory",
+    "expected_actions": []
+  },
+  {
+    "task_id": 96,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "exchange_delivered_order_items",
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 97,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "modify_pending_order_address",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 98,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model made excessive tool calls without resolving the task.",
+    "expected_actions": [
+      "modify_pending_order_address",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 99,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model made excessive tool calls without resolving the task.",
+    "expected_actions": [
+      "exchange_delivered_order_items",
+      "exchange_delivered_order_items",
+      "cancel_pending_order"
+    ]
+  },
+  {
+    "task_id": 100,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model made excessive tool calls without resolving the task.",
+    "expected_actions": [
+      "exchange_delivered_order_items",
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 101,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in return_delivered_order_items.",
+    "expected_actions": [
+      "modify_pending_order_items",
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 102,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in get_order_details.",
+    "expected_actions": [
+      "modify_pending_order_address",
+      "modify_pending_order_items",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 103,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in get_order_details.",
+    "expected_actions": [
+      "modify_pending_order_address",
+      "modify_pending_order_items",
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 104,
+    "category": "B. MISSING_TOOL_CALL",
+    "explanation": "Model engaged in conversation but never called any tools.",
+    "expected_actions": [
+      "return_delivered_order_items",
+      "return_delivered_order_items",
+      "modify_pending_order_address",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 105,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "return_delivered_order_items",
+      "return_delivered_order_items",
+      "modify_pending_order_address",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 106,
+    "category": "M. OTHER",
+    "explanation": "Empty trajectory",
+    "expected_actions": []
+  },
+  {
+    "task_id": 107,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 108,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in get_order_details.",
+    "expected_actions": [
+      "exchange_delivered_order_items",
+      "exchange_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 109,
+    "category": "D. INVALID_PARAMETER",
+    "explanation": "Model hallucinated placeholder values for parameters in get_order_details.",
+    "expected_actions": [
+      "return_delivered_order_items"
+    ]
+  },
+  {
+    "task_id": 110,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model made excessive tool calls without resolving the task.",
+    "expected_actions": [
+      "modify_pending_order_address",
+      "modify_user_address",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 111,
+    "category": "M. OTHER",
+    "explanation": "Failed for unknown reasons not caught by simple heuristics.",
+    "expected_actions": [
+      "modify_pending_order_address",
+      "modify_user_address",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 112,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "modify_pending_order_items",
+      "modify_pending_order_address",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 113,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "modify_pending_order_items",
+      "modify_pending_order_address",
+      "modify_pending_order_items"
+    ]
+  },
+  {
+    "task_id": 114,
+    "category": "I. INFINITE_OR_REDUNDANT_LOOP",
+    "explanation": "Model exactly repeated the user's message, causing a loop.",
+    "expected_actions": [
+      "cancel_pending_order",
+      "cancel_pending_order"
+    ]
+  }
+]

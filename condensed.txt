@@ -1,0 +1,342 @@
+Task ID: 0
+Expected Actions: ['find_user_id_by_name_zip', 'get_order_details', 'get_product_details', 'get_product_details', 'exchange_delivered_order_items']
+---
+Task ID: 1
+Expected Actions: ['find_user_id_by_name_zip', 'get_order_details', 'get_product_details', 'get_product_details', 'exchange_delivered_order_items']
+---
+Task ID: 2
+Expected Actions: ['find_user_id_by_name_zip', 'get_product_details', 'list_all_product_types', 'get_product_details', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_product_details', 'return_delivered_order_items']
+---
+Task ID: 3
+Expected Actions: ['find_user_id_by_name_zip', 'get_product_details', 'list_all_product_types', 'get_product_details', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_product_details', 'get_user_details', 'modify_pending_order_items']
+---
+Task ID: 4
+Expected Actions: ['find_user_id_by_name_zip', 'get_product_details', 'list_all_product_types', 'get_product_details', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_product_details', 'get_user_details', 'modify_pending_order_items', 'modify_pending_order_items']
+---
+Task ID: 5
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_product_details', 'return_delivered_order_items']
+---
+Task ID: 6
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_product_details', 'get_product_details', 'exchange_delivered_order_items']
+---
+Task ID: 7
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_product_details', 'get_product_details', 'exchange_delivered_order_items']
+---
+Task ID: 8
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_product_details', 'get_product_details', 'exchange_delivered_order_items']
+---
+Task ID: 9
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_product_details', 'get_product_details', 'exchange_delivered_order_items']
+---
+Task ID: 10
+Expected Actions: ['find_user_id_by_email', 'get_user_details', 'get_order_details', 'get_order_details', 'transfer_to_human_agents']
+---
+Task ID: 11
+Expected Actions: ['find_user_id_by_email', 'get_user_details', 'get_order_details', 'get_order_details', 'return_delivered_order_items', 'return_delivered_order_items']
+---
+Task ID: 12
+Expected Actions: ['find_user_id_by_email', 'get_user_details', 'get_order_details', 'get_order_details', 'return_delivered_order_items', 'transfer_to_human_agents']
+---
+Task ID: 13
+Expected Actions: []
+---
+Task ID: 14
+Expected Actions: ['find_user_id_by_email', 'get_user_details', 'get_order_details', 'get_order_details', 'return_delivered_order_items', 'return_delivered_order_items']
+---
+Task ID: 15
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_product_details', 'modify_pending_order_items']
+---
+Task ID: 16
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'calculate', 'cancel_pending_order', 'cancel_pending_order', 'return_delivered_order_items']
+---
+Task ID: 17
+Expected Actions: []
+---
+Task ID: 18
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_product_details', 'exchange_delivered_order_items']
+---
+Task ID: 19
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_product_details', 'get_product_details', 'return_delivered_order_items']
+---
+Task ID: 20
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_product_details', 'get_product_details', 'get_product_details', 'get_product_details', 'modify_pending_order_items', 'get_order_details']
+---
+Task ID: 21
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_product_details', 'get_product_details', 'get_product_details', 'get_product_details', 'get_product_details', 'calculate', 'modify_pending_order_items']
+---
+Task ID: 22
+Expected Actions: ['find_user_id_by_name_zip', 'modify_user_address', 'get_order_details', 'get_order_details', 'get_order_details', 'modify_pending_order_address', 'modify_user_address']
+---
+Task ID: 23
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_product_details', 'exchange_delivered_order_items', 'get_product_details', 'exchange_delivered_order_items', 'get_product_details', 'modify_pending_order_items']
+---
+Task ID: 24
+Expected Actions: []
+---
+Task ID: 25
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details']
+---
+Task ID: 26
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'return_delivered_order_items', 'transfer_to_human_agents']
+---
+Task ID: 27
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_product_details', 'exchange_delivered_order_items']
+---
+Task ID: 28
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'return_delivered_order_items', 'return_delivered_order_items', 'return_delivered_order_items', 'get_order_details', 'calculate']
+---
+Task ID: 29
+Expected Actions: []
+---
+Task ID: 30
+Expected Actions: []
+---
+Task ID: 31
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'cancel_pending_order', 'get_order_details', 'get_order_details', 'return_delivered_order_items']
+---
+Task ID: 32
+Expected Actions: []
+---
+Task ID: 33
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'modify_user_address']
+---
+Task ID: 34
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'modify_pending_order_address']
+---
+Task ID: 35
+Expected Actions: ['find_user_id_by_email', 'find_user_id_by_email', 'get_user_details', 'get_order_details', 'get_product_details', 'return_delivered_order_items', 'modify_pending_order_items']
+---
+Task ID: 36
+Expected Actions: ['find_user_id_by_email', 'find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_product_details', 'get_product_details', 'get_product_details', 'get_product_details', 'get_product_details', 'modify_pending_order_items']
+---
+Task ID: 37
+Expected Actions: ['find_user_id_by_email', 'find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_product_details', 'get_product_details', 'get_product_details', 'get_product_details', 'get_product_details', 'modify_pending_order_items']
+---
+Task ID: 38
+Expected Actions: ['find_user_id_by_email', 'find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_product_details', 'get_product_details', 'get_product_details', 'get_product_details', 'get_product_details', 'calculate', 'cancel_pending_order']
+---
+Task ID: 39
+Expected Actions: ['find_user_id_by_name_zip', 'find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'modify_user_address', 'list_all_product_types', 'get_product_details']
+---
+Task ID: 40
+Expected Actions: ['find_user_id_by_email', 'get_user_details', 'get_order_details', 'modify_pending_order_payment']
+---
+Task ID: 41
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'modify_pending_order_address', 'modify_pending_order_address', 'modify_user_address', 'get_product_details', 'get_order_details', 'modify_pending_order_items']
+---
+Task ID: 42
+Expected Actions: []
+---
+Task ID: 43
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'modify_user_address']
+---
+Task ID: 45
+Expected Actions: ['find_user_id_by_name_zip', 'get_order_details', 'get_product_details', 'calculate', 'exchange_delivered_order_items']
+---
+Task ID: 46
+Expected Actions: ['find_user_id_by_name_zip', 'get_order_details', 'get_order_details', 'get_order_details', 'calculate', 'return_delivered_order_items', 'calculate']
+---
+Task ID: 47
+Expected Actions: ['find_user_id_by_name_zip', 'get_order_details', 'get_order_details', 'get_order_details', 'calculate', 'return_delivered_order_items', 'calculate']
+---
+Task ID: 48
+Expected Actions: []
+---
+Task ID: 49
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_product_details', 'calculate', 'exchange_delivered_order_items']
+---
+Task ID: 50
+Expected Actions: ['transfer_to_human_agents']
+---
+Task ID: 51
+Expected Actions: []
+---
+Task ID: 52
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_product_details', 'exchange_delivered_order_items']
+---
+Task ID: 53
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'return_delivered_order_items']
+---
+Task ID: 54
+Expected Actions: ['find_user_id_by_email', 'find_user_id_by_email', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'cancel_pending_order', 'cancel_pending_order', 'return_delivered_order_items']
+---
+Task ID: 55
+Expected Actions: ['find_user_id_by_email', 'find_user_id_by_email', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_order_details', 'cancel_pending_order', 'cancel_pending_order', 'return_delivered_order_items', 'return_delivered_order_items']
+---
+Task ID: 56
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_product_details', 'modify_pending_order_items']
+---
+Task ID: 57
+Expected Actions: []
+---
+Task ID: 58
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_product_details', 'get_product_details', 'exchange_delivered_order_items']
+---
+Task ID: 59
+Expected Actions: ['find_user_id_by_name_zip', 'get_order_details', 'get_order_details', 'calculate', 'cancel_pending_order', 'modify_pending_order_address']
+---
+Task ID: 60
+Expected Actions: ['find_user_id_by_name_zip', 'get_order_details', 'get_product_details', 'modify_pending_order_items']
+---
+Task ID: 61
+Expected Actions: ['find_user_id_by_name_zip', 'get_order_details', 'get_product_details', 'calculate', 'modify_pending_order_items']
+---
+Task ID: 62
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'list_all_product_types', 'get_product_details']
+---
+Task ID: 63
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_product_details', 'calculate', 'modify_pending_order_items']
+---
+Task ID: 64
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'get_order_details', 'get_product_details', 'exchange_delivered_order_items', 'modify_pending_order_items']
+---
+Task ID: 65
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details']
+---
+Task ID: 66
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'get_order_details', 'cancel_pending_order']
+---
+Task ID: 67
+Expected Actions: ['find_user_id_by_name_zip', 'find_user_id_by_name_zip', 'find_user_id_by_name_zip', 'get_user_details', 'get_order_details']
+---
+Task ID: 68
+Expected Actions: ['find_user_id_by_name_zip', 'find_user_id_by_name_zip', 'get_user_details', 'get_order_details']
+---
+Task ID: 69
+Expected Actions: ['find_user_id_by_name_zip', 'get_user_details', 'get_order_details', 'cancel_pending_order']
+---
+Task ID: 70
+Expected Actions: ['exchange_delivered_order_items']
+---
+Task ID: 71
+Expected Actions: ['modify_pending_order_address', 'modify_pending_order_items']
+---
+Task ID: 72
+Expected Actions: ['modify_pending_order_address', 'modify_pending_order_items']
+---
+Task ID: 73
+Expected Actions: ['return_delivered_order_items']
+---
+Task ID: 74
+Expected Actions: ['cancel_pending_order', 'modify_pending_order_items']
+---
+Task ID: 75
+Expected Actions: ['exchange_delivered_order_items']
+---
+Task ID: 76
+Expected Actions: ['cancel_pending_order', 'cancel_pending_order']
+---
+Task ID: 77
+Expected Actions: []
+---
+Task ID: 78
+Expected Actions: ['modify_pending_order_address', 'modify_pending_order_items', 'cancel_pending_order']
+---
+Task ID: 79
+Expected Actions: ['modify_pending_order_items']
+---
+Task ID: 80
+Expected Actions: ['exchange_delivered_order_items']
+---
+Task ID: 81
+Expected Actions: ['cancel_pending_order', 'cancel_pending_order']
+---
+Task ID: 82
+Expected Actions: ['return_delivered_order_items']
+---
+Task ID: 83
+Expected Actions: ['return_delivered_order_items']
+---
+Task ID: 84
+Expected Actions: ['return_delivered_order_items']
+---
+Task ID: 85
+Expected Actions: ['modify_pending_order_items']
+---
+Task ID: 86
+Expected Actions: ['modify_pending_order_items', 'modify_user_address']
+---
+Task ID: 87
+Expected Actions: ['modify_pending_order_address', 'modify_pending_order_address', 'modify_pending_order_address', 'modify_user_address']
+---
+Task ID: 88
+Expected Actions: []
+---
+Task ID: 89
+Expected Actions: ['return_delivered_order_items']
+---
+Task ID: 90
+Expected Actions: ['cancel_pending_order']
+---
+Task ID: 91
+Expected Actions: []
+---
+Task ID: 92
+Expected Actions: ['return_delivered_order_items', 'return_delivered_order_items']
+---
+Task ID: 93
+Expected Actions: ['exchange_delivered_order_items']
+---
+Task ID: 94
+Expected Actions: ['exchange_delivered_order_items']
+---
+Task ID: 95
+Expected Actions: []
+---
+Task ID: 96
+Expected Actions: ['exchange_delivered_order_items', 'exchange_delivered_order_items']
+---
+Task ID: 97
+Expected Actions: ['modify_pending_order_address', 'modify_pending_order_items']
+---
+Task ID: 98
+Expected Actions: ['modify_pending_order_address', 'modify_pending_order_items']
+---
+Task ID: 99
+Expected Actions: ['exchange_delivered_order_items', 'exchange_delivered_order_items', 'cancel_pending_order']
+---
+Task ID: 100
+Expected Actions: ['exchange_delivered_order_items', 'exchange_delivered_order_items']
+---
+Task ID: 101
+Expected Actions: ['modify_pending_order_items', 'return_delivered_order_items']
+---
+Task ID: 102
+Expected Actions: ['modify_pending_order_address', 'modify_pending_order_items', 'modify_pending_order_items']
+---
+Task ID: 103
+Expected Actions: ['modify_pending_order_address', 'modify_pending_order_items', 'exchange_delivered_order_items']
+---
+Task ID: 104
+Expected Actions: ['return_delivered_order_items', 'return_delivered_order_items', 'modify_pending_order_address', 'modify_pending_order_items']
+---
+Task ID: 105
+Expected Actions: ['return_delivered_order_items', 'return_delivered_order_items', 'modify_pending_order_address', 'modify_pending_order_items']
+---
+Task ID: 106
+Expected Actions: []
+---
+Task ID: 107
+Expected Actions: ['exchange_delivered_order_items']
+---
+Task ID: 108
+Expected Actions: ['exchange_delivered_order_items', 'exchange_delivered_order_items']
+---
+Task ID: 109
+Expected Actions: ['return_delivered_order_items']
+---
+Task ID: 110
+Expected Actions: ['modify_pending_order_address', 'modify_user_address', 'modify_pending_order_items']
+---
+Task ID: 111
+Expected Actions: ['modify_pending_order_address', 'modify_user_address', 'modify_pending_order_items']
+---
+Task ID: 112
+Expected Actions: ['modify_pending_order_items', 'modify_pending_order_address', 'modify_pending_order_items']
+---
+Task ID: 113
+Expected Actions: ['modify_pending_order_items', 'modify_pending_order_address', 'modify_pending_order_items']
+---
+Task ID: 114
+Expected Actions: ['cancel_pending_order', 'cancel_pending_order']
+---
