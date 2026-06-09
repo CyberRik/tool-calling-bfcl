@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
 # launch_fp8_benchmark.sh — FP8 benchmark launcher for DGX Spark GB10
 #
+# FP8 is enabled by launching scripts/train.py under `accelerate launch` with
+# configs/accelerate_fp8_te.yaml (mixed_precision: fp8, Transformer Engine
+# backend). Accelerate's convert_model swaps eligible nn.Linear -> te.Linear so
+# the big base GEMMs run in FP8; the plain SFTTrainer is used unchanged. There
+# is NO custom FP8 trainer subclass — running scripts/train.py with plain
+# `python` would silently run in BF16, which is why this launcher exists.
+#
 # Usage:
-#   bash scripts/launch_fp8_benchmark.sh sanity      # 10 steps, import + shape check
+#   bash scripts/launch_fp8_benchmark.sh sanity      # 10 steps, end-to-end check
 #   bash scripts/launch_fp8_benchmark.sh benchmark   # 100 steps, full metrics capture
 #   bash scripts/launch_fp8_benchmark.sh             # defaults to benchmark
 #
@@ -63,16 +70,23 @@ else
     exit 1
 fi
 
-echo "[fp8_launch] Config: ${CONFIG}"
-echo "[fp8_launch] Log: ${LOG_FILE}"
+ACCEL_CONFIG="${REPO_ROOT}/configs/accelerate_fp8_te.yaml"
+echo "[fp8_launch] Config:          ${CONFIG}"
+echo "[fp8_launch] Accelerate (FP8): ${ACCEL_CONFIG}"
+echo "[fp8_launch] Log:             ${LOG_FILE}"
 echo "[fp8_launch] ---"
 
-"${VENV}/bin/python" "${REPO_ROOT}/scripts/train.py" \
+# accelerate launch initialises the FP8 AcceleratorState (TE backend); the HF
+# Trainer inside scripts/train.py then runs its forward/backward in FP8 with no
+# code change. Plain `python scripts/train.py` would NOT be FP8.
+"${VENV}/bin/accelerate" launch \
+    --config_file "${ACCEL_CONFIG}" \
+    "${REPO_ROOT}/scripts/train.py" \
     --config "${CONFIG}" \
     --resume none \
     2>&1 | tee "${LOG_FILE}"
 
 echo ""
 echo "[fp8_launch] Done. Log saved to: ${LOG_FILE}"
-echo "[fp8_launch] Key metrics:"
-grep -E "step=|tokens/sec|loss=" "${LOG_FILE}" | tail -20 || true
+echo "[fp8_launch] Key metrics (loss curve + final throughput):"
+grep -E "'loss'|loss=|train_samples_per_second|train_runtime|train_steps_per_second" "${LOG_FILE}" | tail -20 || true

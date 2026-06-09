@@ -2,8 +2,14 @@
 # train_fp8.yaml — FP8 benchmark configuration
 # =============================================================================
 # Extends train_toolmind.yaml unchanged (same model, dataset, LoRA, tokenizer).
-# Only adds the fp8: block and benchmark-specific overrides.
-# BF16 master weights and optimizer states are preserved (bf16: true below).
+# Only adds benchmark-specific train: overrides.
+#
+# FP8 IS NOT ENABLED BY THIS FILE. FP8 is enabled by the launcher, which runs
+# scripts/train.py under `accelerate launch --config_file
+# configs/accelerate_fp8_te.yaml` (mixed_precision: fp8, TE backend). All FP8
+# recipe settings (HYBRID format, DelayedScaling margin/interval/amax) live in
+# that accelerate config. Running this config with plain `python scripts/train.py`
+# trains in BF16. Use scripts/launch_fp8_benchmark.sh.
 # =============================================================================
 
 extends: train_toolmind.yaml
@@ -11,17 +17,9 @@ extends: train_toolmind.yaml
 run_name: fp8_benchmark_v1
 output_subdir: fp8_benchmark_v1
 
-fp8:
-  enabled: true
-  fp8_format: HYBRID        # E4M3 fwd, E5M2 bwd — best for training stability
-  margin: 0                 # no scaling margin offset
-  interval: 1               # recompute amax every step (safe default)
-  amax_history_len: 16      # rolling window for amax tracking
-  amax_compute_algo: most_recent
-
 train:
-  # torch.compile is incompatible with te.fp8_autocast context manager
-  # (TE registers custom CUDA kernels outside the compile graph)
+  # torch.compile is incompatible with Transformer Engine's custom CUDA kernels
+  # (registered outside the compile graph).
   torch_compile: false
 
   max_steps: 100
@@ -30,9 +28,10 @@ train:
   # Disable eval during benchmark - avoids a slow eval pass at step 100
   eval_strategy: "no"
 
-  # Suppress wandb unless explicitly configured
+  # Suppress wandb for clean timing. Set report_to: ["wandb"] to log loss/throughput.
   report_to: []
 
-  # Keep BF16 master weights; FP8 only applies to te.Linear forward/backward GEMMs
+  # BF16 master weights / optimizer state; Accelerate+TE apply FP8 to the base
+  # GEMMs within this BF16 context.
   bf16: true
   fp16: false
