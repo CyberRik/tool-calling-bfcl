@@ -284,30 +284,15 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
     )
     callbacks.append(status_cb)
 
-    _fp8_cfg = getattr(cfg, "fp8", None)
-    if _fp8_cfg and getattr(_fp8_cfg, "enabled", False):
-        from toolcall_lm.training.fp8_trainer import FP8SFTTrainer
-        log.info("FP8 enabled — using FP8SFTTrainer")
-        trainer = FP8SFTTrainer(
-            cfg=cfg,
-            model=model,
-            args=sft_config,
-            train_dataset=train_ds,
-            eval_dataset=val_ds if len(val_ds) > 0 else None,
-            processing_class=tokenizer,
-            data_collator=data_collator,
-            callbacks=callbacks,
-        )
-    else:
-        trainer = SFTTrainer(
-            model=model,
-            args=sft_config,
-            train_dataset=train_ds,
-            eval_dataset=val_ds if len(val_ds) > 0 else None,
-            processing_class=tokenizer,
-            data_collator=data_collator,
-            callbacks=callbacks,
-        )
+    trainer = SFTTrainer(
+        model=model,
+        args=sft_config,
+        train_dataset=train_ds,
+        eval_dataset=val_ds if len(val_ds) > 0 else None,
+        processing_class=tokenizer,
+        data_collator=data_collator,
+        callbacks=callbacks,
+    )
 
     if watchdog is not None:
         watchdog.start()

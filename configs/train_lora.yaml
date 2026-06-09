@@ -33,7 +33,7 @@ train:
   # Fused optimizer and compilation for massive throughput gains
   optim: adamw_torch_fused
   torch_compile: true
-  group_by_length: true              # Minimizes dataloader padding waste
+  group_by_length: false              # Minimizes dataloader padding waste
   
   learning_rate: 2.0e-4
   max_grad_norm: 1.0

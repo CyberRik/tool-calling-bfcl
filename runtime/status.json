@@ -1,16 +1,16 @@
 {
   "run_name": "toolmind_10k_blend_exp3",
   "state": "training",
-  "global_step": 700,
-  "latest_loss": 0.127738,
-  "start_time": "2026-06-04T07:34:59.201526+00:00",
-  "uptime_seconds": 58374.4,
-  "last_checkpoint": "checkpoint-600",
-  "last_heartbeat": "2026-06-04T23:47:53.640356+00:00",
+  "global_step": 1300,
+  "latest_loss": 0.474446,
+  "start_time": "2026-06-08T00:26:41.273204+00:00",
+  "uptime_seconds": 8186.3,
+  "last_checkpoint": null,
+  "last_heartbeat": "2026-06-08T02:43:07.603348+00:00",
   "hostname": "thinkstationpgx-17fa",
   "watchdog_active": false,
   "notifications_enabled": false,
-  "gpu_memory_used_gb": 16.98,
+  "gpu_memory_used_gb": 36.03,
   "gpu_memory_total_gb": 128.46,
-  "updated_at": "2026-06-04T23:47:53.640761+00:00"
+  "updated_at": "2026-06-08T02:43:07.603438+00:00"
 }
