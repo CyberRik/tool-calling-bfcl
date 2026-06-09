@@ -1,0 +1,673 @@
+{
+  "core_counts": {
+    "total_trajectories": 11146,
+    "passing_trajectories": 0,
+    "quarantined_trajectories": 0,
+    "train_size": 11146,
+    "val_size": 0,
+    "test_size": 0,
+    "unique_fingerprint_families": 8979,
+    "unique_tool_families": 6,
+    "unique_subset_types": 1
+  },
+  "structural_metrics": {
+    "trajectory_depth": {
+      "mean": 0.0,
+      "median": 0.0
+    },
+    "reinjection_density": {
+      "mean": 0.0,
+      "median": 0.0
+    },
+    "esd": {
+      "mean": 0.0,
+      "median": 0.0
+    },
+    "tus": {
+      "mean": 0.0,
+      "median": 0.0
+    },
+    "tus_percentiles": {
+      "p10": 0.0,
+      "p25": 0.0,
+      "p50": 0.0,
+      "p75": 0.0,
+      "p90": 0.0,
+      "p95": 0.0,
+      "p99": 0.0
+    },
+    "curriculum_tier_distribution": {
+      "unknown": 11146
+    },
+    "subset_type_distribution": {
+      "unknown": 11146
+    }
+  },
+  "behavioral_flags": {
+    "has_chained_call_pct": 0.0,
+    "has_state_reuse_pct": 0.0,
+    "has_error_recovery_pct": 0.0,
+    "has_clarification_pct": 0.0,
+    "has_parallel_calls_pct": 0.0,
+    "has_delayed_constraint_pct": 0.0,
+    "has_long_context_pct": 0.0
+  },
+  "split_quality": {
+    "train_vs_eval": {
+      "tus_jsd": 0.5,
+      "curriculum_tier_jsd": 0.5,
+      "subset_type_jsd": 0.5,
+      "tool_family_jsd": 0.5,
+      "fingerprint_family_leakage_count": 0,
+      "schema_overlap_count": 0
+    },
+    "train_size": 11146,
+    "val_size": 0,
+    "test_size": 0
+  },
+  "long_context_audit": {
+    "n_gt_2048": 0,
+    "n_gt_4096": 0,
+    "mean_rid_long_context": 0.0,
+    "mean_esd_long_context": 0.0,
+    "truncation_risk_estimate": 0.2,
+    "warnings": [
+      "mean_long_context_esd < 0.4: long-context continuation supervision is weak"
+    ]
+  },
+  "curriculum_audit": {
+    "tier_counts": {
+      "unknown": 11146
+    },
+    "enough_tier1_warmup": false,
+    "enough_tier2_chaining": false,
+    "enough_tier34_advanced": false,
+    "tus_monotonic_across_tiers": true,
+    "subset_diversity_per_tier": {
+      "0": 1
+    },
+    "warnings": [
+      "Tier 1 warmup is underpowered",
+      "Tier 2 chaining phase is underpowered",
+      "Tier 3/4 advanced phase is underpowered"
+    ]
+  },
+  "representative_samples": {
+    "highest_tus_examples": [
+      {
+        "source_row_hash": null,
+        "subset_type": null,
+        "curriculum_tier": null,
+        "trajectory_utility_score": null,
+        "estimated_tokens": null,
+        "context_pressure": null,
+        "tool_families": [],
+        "messages_preview": [
+          {
+            "role": "system",
+            "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "user",
+            "content": "Can you evaluate the effectiveness of the literacy program?",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "assistant",
+            "content": "The function \"evaluateProgram\" requires both the \"program_name\" and \"outcome_measurement\" parameters to evaluate the effectiveness of the li",
+            "n_tool_calls": 0
+          }
+        ],
+        "split": "train"
+      },
+      {
+        "source_row_hash": null,
+        "subset_type": null,
+        "curriculum_tier": null,
+        "trajectory_utility_score": null,
+        "estimated_tokens": null,
+        "context_pressure": null,
+        "tool_families": [
+          "sports"
+        ],
+        "messages_preview": [
+          {
+            "role": "system",
+            "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "user",
+            "content": "Role definition:\n Inquirer: A user who raises an inquiry.\n Response assistant: Communicates with the inquirer and provides answers and solut",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "n_tool_calls": 1
+          }
+        ],
+        "split": "train"
+      },
+      {
+        "source_row_hash": null,
+        "subset_type": null,
+        "curriculum_tier": null,
+        "trajectory_utility_score": null,
+        "estimated_tokens": null,
+        "context_pressure": null,
+        "tool_families": [
+          "finance"
+        ],
+        "messages_preview": [
+          {
+            "role": "system",
+            "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "user",
+            "content": "I'm planning to buy a used car and want to check some details. Could you help me with the following tasks:\n1. Look up the vehicle informatio",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "n_tool_calls": 4
+          }
+        ],
+        "split": "train"
+      },
+      {
+        "source_row_hash": null,
+        "subset_type": null,
+        "curriculum_tier": null,
+        "trajectory_utility_score": null,
+        "estimated_tokens": null,
+        "context_pressure": null,
+        "tool_families": [
+          "sports"
+        ],
+        "messages_preview": [
+          {
+            "role": "system",
+            "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "user",
+            "content": "I want to know the group matches for the Premier League for the 2019 and 2020 seasons, the Bundesliga for the 2018 season, and Serie A for t",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "n_tool_calls": 4
+          }
+        ],
+        "split": "train"
+      },
+      {
+        "source_row_hash": null,
+        "subset_type": null,
+        "curriculum_tier": null,
+        "trajectory_utility_score": null,
+        "estimated_tokens": null,
+        "context_pressure": null,
+        "tool_families": [
+          "finance",
+          "sports"
+        ],
+        "messages_preview": [
+          {
+            "role": "system",
+            "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "user",
+            "content": "I need to optimize our inventory for the upcoming holiday season. Could you calculate the restock levels for two of our products based on th",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "n_tool_calls": 1
+          },
+          {
+            "role": "tool",
+            "content": "[{\"name\": \"InventoryOptimizer.calculateRestockLevels\", \"results\": {\"results\": [{\"productId\": \"12345X\", \"restockLevel\": 350}, {\"productId\": \"",
+            "n_tool_calls": 0
+          }
+        ],
+        "split": "train"
+      }
+    ],
+    "lowest_tus_examples": [
+      {
+        "source_row_hash": null,
+        "subset_type": null,
+        "curriculum_tier": null,
+        "trajectory_utility_score": null,
+        "estimated_tokens": null,
+        "context_pressure": null,
+        "tool_families": [
+          "finance"
+        ],
+        "messages_preview": [
+          {
+            "role": "system",
+            "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "user",
+            "content": "Hey, can you find the current price and availability for the Sony WH-1000XM4 headphones on Amazon US?",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "assistant",
+            "content": "\"[No Need to Ask]\"",
+            "n_tool_calls": 0
+          }
+        ],
+        "split": "train"
+      },
+      {
+        "source_row_hash": null,
+        "subset_type": null,
+        "curriculum_tier": null,
+        "trajectory_utility_score": null,
+        "estimated_tokens": null,
+        "context_pressure": null,
+        "tool_families": [],
+        "messages_preview": [
+          {
+            "role": "system",
+            "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "user",
+            "content": "Can you evaluate the thermal efficiency for our recent process?",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "assistant",
+            "content": "To evaluate the thermal efficiency using the \"ThermalEfficiencyEvaluator\" tool, I need the specific details of the cycle. Please provide the",
+            "n_tool_calls": 0
+          }
+        ],
+        "split": "train"
+      },
+      {
+        "source_row_hash": null,
+        "subset_type": null,
+        "curriculum_tier": null,
+        "trajectory_utility_score": null,
+        "estimated_tokens": null,
+        "context_pressure": null,
+        "tool_families": [
+          "finance"
+        ],
+        "messages_preview": [
+          {
+            "role": "system",
+            "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "user",
+            "content": "Role definition:\n Inquirer: A user who raises an inquiry.\n Response assistant: Communicates with the inquirer and provides answers and solut",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "n_tool_calls": 2
+          }
+        ],
+        "split": "train"
+      },
+      {
+        "source_row_hash": null,
+        "subset_type": null,
+        "curriculum_tier": null,
+        "trajectory_utility_score": null,
+        "estimated_tokens": null,
+        "context_pressure": null,
+        "tool_families": [
+          "sports"
+        ],
+        "messages_preview": [
+          {
+            "role": "system",
+            "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "user",
+            "content": "I'm trying to catch up on the manga \"Epic Adventures.\" Can you fetch the latest chapters for manga IDs 123A, 456B, and 789C?",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "n_tool_calls": 3
+          }
+        ],
+        "split": "train"
+      },
+      {
+        "source_row_hash": null,
+        "subset_type": null,
+        "curriculum_tier": null,
+        "trajectory_utility_score": null,
+        "estimated_tokens": null,
+        "context_pressure": null,
+        "tool_families": [
+          "finance",
+          "sports",
+          "travel"
+        ],
+        "messages_preview": [
+          {
+            "role": "system",
+            "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "user",
+            "content": "Role definition:\n Inquirer: A user who raises an inquiry.\n Response assistant: Communicates with the inquirer and provides answers and solut",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "n_tool_calls": 1
+          }
+        ],
+        "split": "train"
+      }
+    ],
+    "best_chained_dependency_examples": [],
+    "best_clarification_flow_examples": [],
+    "highest_context_pressure_examples": [
+      {
+        "source_row_hash": null,
+        "subset_type": null,
+        "curriculum_tier": null,
+        "trajectory_utility_score": null,
+        "estimated_tokens": null,
+        "context_pressure": null,
+        "tool_families": [],
+        "messages_preview": [
+          {
+            "role": "system",
+            "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "user",
+            "content": "Could you please find the top 5 listed songs and top 5 listed albums on Spotify from last week?",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "assistant",
+            "content": "I cannot directly call any functions because there are no available functions in the provided list.",
+            "n_tool_calls": 0
+          }
+        ],
+        "split": "train"
+      },
+      {
+        "source_row_hash": null,
+        "subset_type": null,
+        "curriculum_tier": null,
+        "trajectory_utility_score": null,
+        "estimated_tokens": null,
+        "context_pressure": null,
+        "tool_families": [],
+        "messages_preview": [
+          {
+            "role": "system",
+            "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "user",
+            "content": "Can you provide the rehabilitation plan for patient 123?",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "assistant",
+            "content": "The function \"getRehabilitationPlan\" can retrieve the rehabilitation plan for patient 123, but it lacks the required \"injury_type\" parameter",
+            "n_tool_calls": 0
+          }
+        ],
+        "split": "train"
+      },
+      {
+        "source_row_hash": null,
+        "subset_type": null,
+        "curriculum_tier": null,
+        "trajectory_utility_score": null,
+        "estimated_tokens": null,
+        "context_pressure": null,
+        "tool_families": [],
+        "messages_preview": [
+          {
+            "role": "system",
+            "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "user",
+            "content": "Create a new chat channel for us.",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "assistant",
+            "content": "The function \"InternalCommunicationChannelCreator.createChannel\" can create a new chat channel, but it lacks the required \"organizationId\" a",
+            "n_tool_calls": 0
+          }
+        ],
+        "split": "train"
+      },
+      {
+        "source_row_hash": null,
+        "subset_type": null,
+        "curriculum_tier": null,
+        "trajectory_utility_score": null,
+        "estimated_tokens": null,
+        "context_pressure": null,
+        "tool_families": [],
+        "messages_preview": [
+          {
+            "role": "system",
+            "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "user",
+            "content": "I need to send a tornado alert for the downtown area.",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "assistant",
+            "content": "The given function \"TornadoWarningSystem.alert\" can generate a tornado warning, but it lacks the required \"time\" and \"severity\" parameters. ",
+            "n_tool_calls": 0
+          }
+        ],
+        "split": "train"
+      },
+      {
+        "source_row_hash": null,
+        "subset_type": null,
+        "curriculum_tier": null,
+        "trajectory_utility_score": null,
+        "estimated_tokens": null,
+        "context_pressure": null,
+        "tool_families": [],
+        "messages_preview": [
+          {
+            "role": "system",
+            "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "user",
+            "content": "I need a new table called 'EmployeeRecords' in our 'HRDatabase'. It should have columns: EmployeeID int, FirstName varchar(100), LastName va",
+            "n_tool_calls": 0
+          },
+          {
+            "role": "assistant",
+            "content": "There are no provided functions to create a new table in a database. The required functionality to create a new table is missing. You would ",
+            "n_tool_calls": 0
+          }
+        ],
+        "split": "train"
+      }
+    ],
+    "by_subset_tier_bucket": {
+      "unknown|tier0|low": [
+        {
+          "source_row_hash": null,
+          "subset_type": null,
+          "curriculum_tier": null,
+          "trajectory_utility_score": null,
+          "estimated_tokens": null,
+          "context_pressure": null,
+          "tool_families": [],
+          "messages_preview": [
+            {
+              "role": "system",
+              "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+              "n_tool_calls": 0
+            },
+            {
+              "role": "user",
+              "content": "Could you please find the top 5 listed songs and top 5 listed albums on Spotify from last week?",
+              "n_tool_calls": 0
+            },
+            {
+              "role": "assistant",
+              "content": "I cannot directly call any functions because there are no available functions in the provided list.",
+              "n_tool_calls": 0
+            }
+          ],
+          "split": "train"
+        },
+        {
+          "source_row_hash": null,
+          "subset_type": null,
+          "curriculum_tier": null,
+          "trajectory_utility_score": null,
+          "estimated_tokens": null,
+          "context_pressure": null,
+          "tool_families": [],
+          "messages_preview": [
+            {
+              "role": "system",
+              "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+              "n_tool_calls": 0
+            },
+            {
+              "role": "user",
+              "content": "Can you provide the rehabilitation plan for patient 123?",
+              "n_tool_calls": 0
+            },
+            {
+              "role": "assistant",
+              "content": "The function \"getRehabilitationPlan\" can retrieve the rehabilitation plan for patient 123, but it lacks the required \"injury_type\" parameter",
+              "n_tool_calls": 0
+            }
+          ],
+          "split": "train"
+        },
+        {
+          "source_row_hash": null,
+          "subset_type": null,
+          "curriculum_tier": null,
+          "trajectory_utility_score": null,
+          "estimated_tokens": null,
+          "context_pressure": null,
+          "tool_families": [],
+          "messages_preview": [
+            {
+              "role": "system",
+              "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+              "n_tool_calls": 0
+            },
+            {
+              "role": "user",
+              "content": "Create a new chat channel for us.",
+              "n_tool_calls": 0
+            },
+            {
+              "role": "assistant",
+              "content": "The function \"InternalCommunicationChannelCreator.createChannel\" can create a new chat channel, but it lacks the required \"organizationId\" a",
+              "n_tool_calls": 0
+            }
+          ],
+          "split": "train"
+        },
+        {
+          "source_row_hash": null,
+          "subset_type": null,
+          "curriculum_tier": null,
+          "trajectory_utility_score": null,
+          "estimated_tokens": null,
+          "context_pressure": null,
+          "tool_families": [],
+          "messages_preview": [
+            {
+              "role": "system",
+              "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+              "n_tool_calls": 0
+            },
+            {
+              "role": "user",
+              "content": "I need to send a tornado alert for the downtown area.",
+              "n_tool_calls": 0
+            },
+            {
+              "role": "assistant",
+              "content": "The given function \"TornadoWarningSystem.alert\" can generate a tornado warning, but it lacks the required \"time\" and \"severity\" parameters. ",
+              "n_tool_calls": 0
+            }
+          ],
+          "split": "train"
+        },
+        {
+          "source_row_hash": null,
+          "subset_type": null,
+          "curriculum_tier": null,
+          "trajectory_utility_score": null,
+          "estimated_tokens": null,
+          "context_pressure": null,
+          "tool_families": [],
+          "messages_preview": [
+            {
+              "role": "system",
+              "content": "You are given a question and a set of possible functions. \nBased on the question, you will need to make one or more function/tool calls to a",
+              "n_tool_calls": 0
+            },
+            {
+              "role": "user",
+              "content": "I need a new table called 'EmployeeRecords' in our 'HRDatabase'. It should have columns: EmployeeID int, FirstName varchar(100), LastName va",
+              "n_tool_calls": 0
+            },
+            {
+              "role": "assistant",
+              "content": "There are no provided functions to create a new table in a database. The required functionality to create a new table is missing. You would ",
+              "n_tool_calls": 0
+            }
+          ],
+          "split": "train"
+        }
+      ]
+    }
+  }
+}
