@@ -1,8 +1,10 @@
 # =============================================================================
 # train_fp8_sanity.yaml - 10-step FP8 sanity check
 # =============================================================================
-# Quick validation that the FP8 pipeline works end-to-end.
-# Use train_fp8.yaml for the full 100-step benchmark.
+# Quick validation that the FP8 pipeline works end-to-end. Launch via
+# `bash scripts/launch_fp8_benchmark.sh sanity` (or accelerate launch with
+# configs/accelerate_fp8_te.yaml) — FP8 comes from the accelerate launcher,
+# not this file. Use train_fp8.yaml for the full 100-step benchmark.
 # =============================================================================
 
 extends: train_fp8.yaml
