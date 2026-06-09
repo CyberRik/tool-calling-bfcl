@@ -8,6 +8,29 @@ An engineering case study documenting the design, debugging, implementation, and
 
 ---
 
+> ## ⚠️ Correction (2026-06-09): integration mechanism changed
+>
+> The **Transformer Engine build investigation** (cuBLAS-LT symbol, cuDNN/NCCL
+> headers, source build, functional FP8 tests) below remains accurate and current.
+>
+> The **integration design** is not. This document describes enabling FP8 via a
+> `FP8SFTTrainer` subclass that wraps `compute_loss` in `te.fp8_autocast`, dispatched
+> from `trainer.py` when `cfg.fp8.enabled` is true. **That dispatch was never present
+> in `trainer.py`** (it always builds a plain `trl.SFTTrainer`), so `FP8SFTTrainer`
+> was dead code and produced no FP8. It also wouldn't have sped anything up — wrapping
+> `compute_loss` without `nn.Linear → te.Linear` conversion changes no GEMM.
+>
+> FP8 is now enabled the supported way: `accelerate launch --config_file
+> configs/accelerate_fp8_te.yaml scripts/train.py ...` (`mixed_precision: fp8`, TE
+> backend), where Accelerate's `convert_model` swaps base `nn.Linear → te.Linear`.
+> `src/toolcall_lm/training/fp8_trainer.py` has been removed.
+>
+> **Superseded sections:** "FP8 Integration Design / FP8SFTTrainer", the
+> `cfg.fp8.enabled` dispatch rule, the architecture mermaid's dispatch node, and the
+> `FP8SFTTrainer initialised` log check. **Current runbook:** `docs/research/fp8_benchmark.md`.
+
+---
+
 ## Overview
 
 ### ToolCallLM
@@ -60,6 +83,8 @@ Transformer Engine could not be used from prebuilt wheels on this machine. Inves
 **FP8 validation:** Three functional tests passed — `te.Linear` forward passes under `fp8_autocast` at two sizes, and `DelayedScaling` recipe construction.
 
 **Training integration:** Seven new or modified repository files implement Phase 1 FP8 support. `trainer.py` conditionally dispatches to `FP8SFTTrainer` when `cfg.fp8.enabled` is true. The BF16 path is untouched. A code audit found seven issues (two critical, five non-critical); all were fixed before this document was written.
+
+> _[Superseded — see Correction above: this dispatch was never actually in `trainer.py`; `FP8SFTTrainer` was removed and FP8 now comes from `accelerate launch` + `accelerate_fp8_te.yaml`.]_
 
 **Benchmark infrastructure:** A launcher script, two YAML configs (10-step sanity, 100-step benchmark), and an operational runbook (`docs/research/fp8_benchmark.md`) are in place. No FP8 training logs exist yet.
 
@@ -114,6 +139,8 @@ flowchart TD
 ```
 
 **Dispatch rule** (`src/toolcall_lm/training/trainer.py`, lines 287-310): when `cfg.fp8.enabled` is true, `FP8SFTTrainer` is imported lazily and constructed with the same model, datasets, collator, and shared callbacks as the BF16 path. When false or absent, the standard `SFTTrainer` is used and `fp8_trainer.py` is never imported.
+
+> _[Superseded — see Correction above. No such dispatch exists in `trainer.py`; it always builds a plain `SFTTrainer`. FP8 is enabled by `accelerate launch --config_file configs/accelerate_fp8_te.yaml`, not by this config flag.]_
 
 ### Configuration Inheritance Chain
 
