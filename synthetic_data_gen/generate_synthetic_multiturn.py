@@ -366,7 +366,7 @@ def main() -> None:
         enforce_eager=args.enforce_eager,
         seed=args.seed,
     )
-    sampling_params = SamplingParams(temperature=0.7, top_p=0.9,
+    sampling_params = SamplingParams(temperature=0.3, top_p=0.9,
                                      max_tokens=args.max_tokens)
 
     # One prompt per example, each with a fresh random tool sample
