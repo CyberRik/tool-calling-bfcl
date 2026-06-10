@@ -23,8 +23,8 @@ model:
   attn_implementation: sdpa
 
 train:
-  per_device_train_batch_size: 4
-  gradient_accumulation_steps: 8
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 16
 
   # Gradient checkpointing is ON. REQUIRED at seq_len=8192: without it the full
   # activation set is retained and the first forward OOMs (NVRM NV_ERR_NO_MEMORY)
