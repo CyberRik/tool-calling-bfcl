@@ -37,7 +37,7 @@ train:
   # (registered outside the compile graph).
   torch_compile: false
 
-  max_steps: 100
+  # max_steps: 100
   logging_steps: 1
 
   # No eval during the run - avoids a slow eval pass at the end.
