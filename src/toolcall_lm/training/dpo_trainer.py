@@ -37,6 +37,7 @@ from trl import DPOConfig, DPOTrainer
 from ..utils.config import DotDict, resolve_path
 from ..utils.logging import get_logger, setup_logging
 from ..utils.seed import set_seed
+from ..utils.te_patch import apply_te_checkpoint_patch
 from .lora_config import build_bnb_config, build_lora_config
 from .tokenizer_setup import load_training_tokenizer
 from .trainer import _resolve_resume_checkpoint  # reuse SFT resume logic
@@ -101,6 +102,11 @@ def run_dpo_training(cfg: DotDict, resume: str = "auto") -> Path:
         attn_implementation=cfg.model.get("attn_implementation", "sdpa"),
     )
     if cfg.train.get("gradient_checkpointing", False):
+        # FP8 + gradient checkpointing requires TE's own checkpoint so that
+        # te.Linear layers save the correct intermediate tensors for FP8 state.
+        # Only patch when GC is actually on; otherwise standard torch checkpoint
+        # is untouched and BF16 runs are unaffected. (No-op if TE not installed.)
+        apply_te_checkpoint_patch()
         model.enable_input_require_grads()
 
     # SDPA backend preference: the math fallback materializes the full L×L attention

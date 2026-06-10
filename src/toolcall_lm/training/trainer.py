@@ -36,6 +36,7 @@ from ..utils.logging import get_logger, setup_logging
 from ..utils.notifier import TrainingNotifier
 from ..utils.seed import set_seed
 from ..utils.status_store import StatusStore
+from ..utils.te_patch import apply_te_checkpoint_patch
 from .callbacks import CleanLogCallback, OverfitSanityCallback, StatusCallback
 from .lora_config import build_bnb_config, build_lora_config
 from .tokenizer_setup import (
@@ -198,6 +199,11 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
             model, use_gradient_checkpointing=cfg.train.gradient_checkpointing
         )
     if cfg.train.gradient_checkpointing:
+        # FP8 + gradient checkpointing requires TE's own checkpoint so that
+        # te.Linear layers save the correct intermediate tensors for FP8 state.
+        # Only patch when GC is actually on; otherwise standard torch checkpoint
+        # is untouched and BF16 runs are unaffected. (No-op if TE not installed.)
+        apply_te_checkpoint_patch()
         model.enable_input_require_grads()
 
     # ---- LoRA ----
@@ -260,9 +266,14 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
     # DataCollatorForSeq2Seq pads input_ids with pad_token_id and pads labels
     # with -100, so padding positions never contribute to the loss. This is
     # required when the dataset carries pre-built labels (skip_prepare_dataset).
+    # pad_to_multiple_of=16: Transformer Engine's FP8 GEMM requires the leading
+    # dimension to be a multiple of 16. In backward, the wgrad GEMM contracts
+    # over the token dimension, so the padded batch length must be divisible by
+    # 16 or TE aborts ("ret.lda % 16 == 0 ... Caller must pad"). 16 is also a
+    # multiple of 8, so BF16/QLoRA runs are unaffected (a few extra masked pads).
     data_collator = DataCollatorForSeq2Seq(
         tokenizer=tokenizer,
-        pad_to_multiple_of=8,
+        pad_to_multiple_of=16,
         label_pad_token_id=-100,
         padding=True,
     )

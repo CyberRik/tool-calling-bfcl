@@ -1,16 +1,16 @@
 {
-  "run_name": "fp8_bench",
+  "run_name": "fp8_exp3_v1",
   "state": "training",
-  "global_step": 40,
+  "global_step": 0,
   "latest_loss": null,
-  "start_time": "2026-06-09T07:05:19.466154+00:00",
-  "uptime_seconds": 86.2,
+  "start_time": "2026-06-09T16:11:08.883602+00:00",
+  "uptime_seconds": 0.0,
   "last_checkpoint": null,
-  "last_heartbeat": "2026-06-09T07:06:45.660538+00:00",
+  "last_heartbeat": "2026-06-09T16:11:08.883733+00:00",
   "hostname": "thinkstationpgx-17fa",
   "watchdog_active": false,
   "notifications_enabled": false,
-  "gpu_memory_used_gb": 89.05,
+  "gpu_memory_used_gb": 32.02,
   "gpu_memory_total_gb": 128.46,
-  "updated_at": "2026-06-09T07:06:45.660622+00:00"
+  "updated_at": "2026-06-09T16:11:08.883824+00:00"
 }

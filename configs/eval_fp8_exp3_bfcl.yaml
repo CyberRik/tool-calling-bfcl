@@ -1,0 +1,44 @@
+# =============================================================================
+# eval_fp8_exp3_bfcl.yaml — BFCL eval for the FP8 run (fp8_exp3_v1)
+# =============================================================================
+# Evaluates the FP8-trained LoRA adapter produced by configs/train_fp8.yaml
+# (run_name / output_subdir = fp8_exp3_v1).
+#
+# Evaluates the MERGED FP8 model: the FP8 LoRA adapter
+# (outputs/checkpoints/fp8_exp3_v1/final) is merged into the exp2 base
+# (merged_qwen3_blended_exp2_1) by scripts/merge_adapter.py, producing
+# outputs/merged_fp8_exp3_v1. We eval those merged weights directly, so
+# adapter_path stays null (same pattern as eval_blendedToolMind_exp3_bfcl.yaml).
+# =============================================================================
+
+extends: eval_bfcl.yaml
+
+eval:
+  # Merged FP8 weights produced by scripts/merge_adapter.py (base exp2 + FP8 LoRA).
+  local_model_path: outputs/merged_fp8_exp3_v1
+
+  # No adapter needed — weights are already merged.
+  adapter_path: null
+
+  # bfcl_model_name must stay "Qwen/Qwen3-8B" (NOT Qwen3-8B-FC).
+  # Our model was trained with <tool_call> tags; -FC selects the wrong handler.
+  bfcl_model_name: "Qwen/Qwen3-8B"
+
+  # Output dirs scoped to this exact run so results are never overwritten.
+  results_subdir: bfcl_results_fp8_exp3_v1
+  metrics_subdir: bfcl_metrics_fp8_exp3_v1
+
+  # Analyse failures after scoring — useful for diagnosing remaining weaknesses.
+  run_failure_analysis: true
+
+  # Greedy decoding required for BFCL fairness — do not change.
+  temperature: 0
+  max_tokens: 512
+
+  # vLLM memory fraction — 0.8 leaves headroom for KV cache on 128 GB VRAM.
+  gpu_memory_utilization: 0.8
+
+# W&B tags stored in the run config dict.
+tracking:
+  project: toolcall_lm
+  tags: ["eval", "bfcl", "fp8", "toolmind-exp3", "fp8_exp3_v1", "qwen3-8b", "lora-adapter"]

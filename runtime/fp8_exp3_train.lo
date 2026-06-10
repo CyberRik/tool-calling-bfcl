@@ -1,0 +1,16 @@
+[18:28:30] INFO     Monkeypatched torch.utils.checkpoint.checkpoint and transformers.modeling_utils.checkpoint with te.checkpoint                                                       
+           INFO     Wrote resolved config to /home/team-a/Desktop/ToolCallLM_finetune/ToolCallLM/outputs/checkpoints/fp8_exp3_v1/resolved_config.json                                   
+           INFO     ============================================================                                                                                                        
+           INFO     TRAINING MODE : LoRA (BF16)                                                                                                                                         
+           INFO       quantization  : none                                                                                                                                              
+           INFO       compute dtype : bfloat16                                                                                                                                          
+           INFO       optimizer     : adamw_torch_fused                                                                                                                                 
+           INFO       grad ckpt     : True                                                                                                                                              
+           INFO       run name      : fp8_exp3_v1                                                                                                                                       
+           INFO     ============================================================                                                                                                        
+           INFO     [Resume] No checkpoint directories found — starting fresh                                                                                                           
+           INFO     Loading tokenizer for /home/team-a/Desktop/ToolCallLM_finetune/ToolCallLM/outputs/merged_qwen3_blended_exp2_1                                                       
+[18:28:31] INFO     Tokenizer already uses training pad token '<|endoftext|>' (id=151643)                                                                                               
+           INFO     Using native chat template (already has generation markers)                                                                                                         
+           INFO     Using explicit data.train_file: /home/team-a/Desktop/ToolCallLM_finetune/ToolCallLM/data/train/processed/train_with_toolmind_10k_filtered.jsonl                     
+           INFO     Loading processed JSONL from /home/team-a/Desktop/ToolCallLM_finetune/ToolCallLM/data/train/processed/train_with_toolmind_10k_filtered.jsonl                        

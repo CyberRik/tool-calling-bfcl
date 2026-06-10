@@ -42,7 +42,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # template below makes the action turns call-only.
 # ---------------------------------------------------------------------------
 
-MODES = ("recovery", "miss_param", "miss_func")
+MODES = ("clarify", "stop_loop", "abstain")
 
 # Shared rule block injected into every prompt — this is the behavioural core.
 _ACT_RULES = """\
@@ -63,54 +63,31 @@ def _build_prompt(tools: list[dict], mode: str) -> str:
         "You are an expert training-data generator for tool-calling AI systems.\n\n"
         f"Available tools:\n{tools_json}\n"
     )
-    if mode == "recovery":
-        return f"""\
-{header}
-Generate ONE multi-turn conversation that demonstrates ERROR RECOVERY.
-Follow this exact pattern:
-1. User asks a task that requires calling exactly one of the tools above.
-2. Assistant makes the call with a plausible but subtly wrong argument
-   (wrong type, off-by-one value, typo in a required string, etc.).
-3. Tool returns a realistic error message describing what went wrong.
-4. Assistant self-corrects and retries — issuing the CORRECTED call only.
-5. Tool returns a realistic success result.
-6. Assistant outputs the literal string [] to signal completion.
-
-Output ONLY a single valid JSON object — no markdown fences, no prose:
-{{
-  "messages": [
-    {{"role": "user", "content": "<realistic user request>"}},
-    {{"role": "assistant", "tool_calls": [{{"id": "call_0", "type": "function", "function": {{"name": "<tool>", "arguments": {{"<param>": "<wrong value>"}}}}}}]}},
-    {{"role": "tool", "content": "<error message>", "tool_call_id": "call_0"}},
-    {{"role": "assistant", "tool_calls": [{{"id": "call_1", "type": "function", "function": {{"name": "<same tool>", "arguments": {{"<param>": "<corrected value>"}}}}}}]}},
-    {{"role": "tool", "content": "<success result>", "tool_call_id": "call_1"}},
-    {{"role": "assistant", "content": "[]"}}
-  ]
-}}
-
-{_ACT_RULES}
-- The fix in call_1 must directly address the specific error from call_0.
-"""
-    if mode == "miss_param":
+    if mode == "clarify":
         return f"""\
 {header}
 Generate ONE multi-turn conversation about a MISSING REQUIRED PARAMETER.
+Target domains: ecommerce, travel, banking, subscriptions, CRM, support systems.
+
 Follow this exact pattern:
-1. User asks a task that needs one of the tools above, but OMITS one required
-   parameter (so the call cannot be made correctly yet).
-2. Assistant asks ONE short, specific clarifying question for the missing value
-   — a single sentence ending in "?". It must NOT guess or call the tool yet.
-3. User replies with the missing value.
+1. User asks a task that needs one of the tools above, but OMITS required parameters (or provides invalid ones).
+2. Assistant asks ONE short, specific clarifying question. It MUST name the exact missing or invalid field. It must NOT guess the parameter or call the tool yet. Never use generic clarification.
+3. User replies with the required value.
 4. Assistant now issues the tool call with complete, correct arguments.
 5. Tool returns a realistic success result.
 6. Assistant outputs the literal string [] to signal completion.
+
+Vary the missing information type:
+- 50% single missing parameter
+- 30% multiple missing parameters
+- 20% invalid parameter correction (e.g. user gives letters but numbers are required)
 
 Output ONLY a single valid JSON object — no markdown fences, no prose:
 {{
   "messages": [
     {{"role": "user", "content": "<request missing one required parameter>"}},
-    {{"role": "assistant", "content": "<one short question asking for the missing value?>"}},
-    {{"role": "user", "content": "<supplies the missing value>"}},
+    {{"role": "assistant", "content": "<question explicitly naming the missing field(s)>"}},
+    {{"role": "user", "content": "<supplies the missing/corrected value>"}},
     {{"role": "assistant", "tool_calls": [{{"id": "call_0", "type": "function", "function": {{"name": "<tool>", "arguments": {{"<param>": "<complete value>"}}}}}}]}},
     {{"role": "tool", "content": "<success result>", "tool_call_id": "call_0"}},
     {{"role": "assistant", "content": "[]"}}
@@ -118,20 +95,44 @@ Output ONLY a single valid JSON object — no markdown fences, no prose:
 }}
 
 {_ACT_RULES}
-- The clarifying question must be ONE sentence and ask only for the missing
-  parameter — no long explanation of what is missing or why.
 """
-    if mode == "miss_func":
+    if mode == "stop_loop":
         return f"""\
 {header}
-Generate ONE multi-turn conversation about a MISSING FUNCTION (a capability the
-available tools do NOT cover).
+Generate ONE multi-turn conversation demonstrating STOPPING AN INFINITE LOOP.
+Target failure: The model keeps trying the same tool when it fails or hits a dead end.
+
+Follow this exact pattern:
+1. User asks a task that requires calling one of the tools.
+2. Assistant makes the call.
+3. Tool returns a realistic error message or indicates missing information.
+4. Assistant EXPLICITLY NOTICES the failure and stops. It must diagnose the issue ("I cannot continue without X", "This request cannot be completed using available tools", or "I already attempted that action").
+5. Assistant must either: ask the user for new information, suggest an alternative, explain the limitation, or stop cleanly.
+6. The assistant MUST NOT make repeated identical tool calls or repeated apologies.
+
+Output ONLY a single valid JSON object — no markdown fences, no prose:
+{{
+  "messages": [
+    {{"role": "user", "content": "<realistic user request>"}},
+    {{"role": "assistant", "tool_calls": [{{"id": "call_0", "type": "function", "function": {{"name": "<tool>", "arguments": {{"<param>": "<value>"}}}}}}]}},
+    {{"role": "tool", "content": "<error message or missing info>", "tool_call_id": "call_0"}},
+    {{"role": "assistant", "content": "<explicit diagnosis and stopping/asking for help>"}}
+  ]
+}}
+
+{_ACT_RULES}
+- The final assistant message must NOT contain any tool calls.
+"""
+    if mode == "abstain":
+        return f"""\
+{header}
+Generate ONE multi-turn conversation where the assistant ABSTAINS from hallucinating a tool.
+Target failure: User asks for unsupported action, and model hallucinates a tool call.
+
 Follow this exact pattern:
 1. User asks for something that NONE of the available tools can do.
-2. Assistant briefly states it does not have a tool for that specific request
-   (one sentence). It must NOT fabricate or call a tool that isn't listed.
-3. User follows up with a DIFFERENT request that one of the available tools DOES
-   cover.
+2. Assistant explains the limitation and offers an alternative if possible. It must NOT fabricate or call a tool that isn't listed.
+3. User follows up with a DIFFERENT request that one of the available tools DOES cover.
 4. Assistant issues the appropriate tool call (call only).
 5. Tool returns a realistic success result.
 6. Assistant outputs the literal string [] to signal completion.
@@ -140,7 +141,7 @@ Output ONLY a single valid JSON object — no markdown fences, no prose:
 {{
   "messages": [
     {{"role": "user", "content": "<request no available tool can satisfy>"}},
-    {{"role": "assistant", "content": "<one sentence: no tool available for that>"}},
+    {{"role": "assistant", "content": "<explains limitation and offers alternative>"}},
     {{"role": "user", "content": "<a request an available tool DOES cover>"}},
     {{"role": "assistant", "tool_calls": [{{"id": "call_0", "type": "function", "function": {{"name": "<available tool>", "arguments": {{"<param>": "<value>"}}}}}}]}},
     {{"role": "tool", "content": "<success result>", "tool_call_id": "call_0"}},
@@ -258,28 +259,32 @@ def _validate(obj: dict, tool_names: set[str], mode: str) -> str | None:
     if not has_tool_call:
         return "no assistant tool_calls found"
 
-    # Completion sentinel: BFCL convention, and preprocess expects it.
     last = msgs[-1]
-    if last.get("role") != "assistant" or str(last.get("content", "")).strip() != "[]":
-        return "final assistant message must be content '[]'"
-
-    # Mode-specific structure: miss_* must clarify/decline (a talk turn) BEFORE
-    # acting — that "ask minimally, then act" shape is the whole point.
-    if mode in ("miss_param", "miss_func") and not talk_turn_before_call:
-        return f"{mode} needs an assistant talk-turn before the first tool call"
-    if mode == "miss_param":
-        # The clarifying turn should be a short single question.
-        ask = next(
-            (m.get("content", "") for m in msgs
-             if m.get("role") == "assistant"
-             and m.get("content") not in (None, "", "[]")
-             and not m.get("tool_calls")),
-            "",
-        )
-        if "?" not in ask:
-            return "miss_param clarifying turn is not a question"
-        if len(ask) > 300:
-            return "miss_param clarifying turn too long (should be one sentence)"
+    if mode in ("clarify", "abstain"):
+        # Completion sentinel: BFCL convention, and preprocess expects it.
+        if last.get("role") != "assistant" or str(last.get("content", "")).strip() != "[]":
+            return "final assistant message must be content '[]'"
+        
+        if not talk_turn_before_call:
+            return f"{mode} needs an assistant talk-turn before the first tool call"
+            
+        if mode == "clarify":
+            # The clarifying turn should be a short single question.
+            ask = next(
+                (m.get("content", "") for m in msgs
+                 if m.get("role") == "assistant"
+                 and m.get("content") not in (None, "", "[]")
+                 and not m.get("tool_calls")),
+                "",
+            )
+            if "?" not in ask:
+                return "clarify clarifying turn is not a question"
+    
+    elif mode == "stop_loop":
+        if last.get("role") != "assistant" or last.get("tool_calls"):
+            return "final message must be an assistant talk turn, not a tool call"
+        if last.get("content", "").strip() == "[]":
+            return "stop_loop must not end with empty completion []"
     return None
 
 
@@ -289,7 +294,7 @@ def _validate(obj: dict, tool_names: set[str], mode: str) -> str | None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", type=str, default="recovery", choices=MODES,
+    parser.add_argument("--mode", type=str, default="clarify", choices=MODES,
                         help="Which multi-turn skill to target: recovery "
                              "(error->corrective call), miss_param (ask then "
                              "call), miss_func (decline absent tool, then act).")

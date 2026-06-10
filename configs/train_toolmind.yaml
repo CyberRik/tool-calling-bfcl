@@ -39,7 +39,7 @@ data:
   # Explicit file path — trainer.py will use this instead of the default
   # paths.train_processed/train.jsonl. Points directly at the ToolMind-
   # augmented blend (50,497 rows = 40,497 ToolACE+xLAM + 10,000 ToolMind).
-  train_file: "data/train/processed/train_with_toolmind_10k.jsonl"
+  train_file: "data/train/processed/train_with_toolmind_10k_perfectly_filtered.jsonl"
   schema_dropout_prob: 0.15
 
 tracking:
