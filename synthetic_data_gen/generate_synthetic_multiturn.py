@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -76,6 +77,51 @@ _OUTPUT_DIRECTIVE = (
     "start with {{,\nend with }}, no markdown, no prose, and do NOT write any "
     "additional rules:"
 )
+
+_FEWSHOT_INTRO = (
+    "Study this complete example. It uses DIFFERENT tools — copy its STRUCTURE and "
+    "STYLE (name the exact field, keep each tool result to one short sentence, end "
+    "correctly), but write a NEW conversation for the tools listed above:"
+)
+
+# One filled exemplar per mode. Plain strings (literal braces) so they drop into
+# the f-string templates via {example} without escaping. These teach realism and
+# the target behaviour; they intentionally use tools NOT in the sampled set.
+_FEWSHOT = {
+    "clarify": """\
+{
+  "messages": [
+    {"role": "user", "content": "Can you cancel my recent order?"},
+    {"role": "assistant", "content": "I can do that — what is the order_id you'd like to cancel?"},
+    {"role": "user", "content": "It's W4471209."},
+    {"role": "assistant", "tool_calls": [{"id": "call_0", "type": "function", "function": {"name": "cancel_order", "arguments": {"order_id": "W4471209"}}}]},
+    {"role": "tool", "content": "Order W4471209 has been cancelled; a $54.20 refund is processing.", "tool_call_id": "call_0"},
+    {"role": "assistant", "content": "[]"}
+  ]
+}""",
+    "stop_loop": """\
+{
+  "messages": [
+    {"role": "user", "content": "Please reset the password on my account."},
+    {"role": "assistant", "tool_calls": [{"id": "call_0", "type": "function", "function": {"name": "reset_password", "arguments": {"username": "j.doe"}}}]},
+    {"role": "tool", "content": "Error: no account found for username 'j.doe'.", "tool_call_id": "call_0"},
+    {"role": "assistant", "tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "reset_password", "arguments": {"username": "jdoe"}}}]},
+    {"role": "tool", "content": "Error: no account found for username 'jdoe'.", "tool_call_id": "call_1"},
+    {"role": "assistant", "content": "I tried both 'j.doe' and 'jdoe' and neither matches an account, so I cannot reset the password without a valid username. Could you share the email registered to the account?"}
+  ]
+}""",
+    "abstain": """\
+{
+  "messages": [
+    {"role": "user", "content": "Can you upgrade my seat to first class on this booking?"},
+    {"role": "assistant", "content": "I'm not able to change cabin class — I don't have a seat-upgrade tool. I can look up your booking details or check flight status instead."},
+    {"role": "user", "content": "Okay, what's the status of flight UA889 today?"},
+    {"role": "assistant", "tool_calls": [{"id": "call_0", "type": "function", "function": {"name": "get_flight_status", "arguments": {"flight_number": "UA889"}}}]},
+    {"role": "tool", "content": "Flight UA889 is on time, departing 14:35 from gate B12.", "tool_call_id": "call_0"},
+    {"role": "assistant", "content": "[]"}
+  ]
+}""",
+}
 
 
 # ---------------------------------------------------------------------------
@@ -172,6 +218,7 @@ def _build_prompt(tools: list[dict], mode: str, spec: dict) -> str:
         f"Available tools:\n{tools_json}\n"
     )
     domain = spec["domain"]
+    example = _FEWSHOT[mode]
 
     if mode == "clarify":
         target = spec["target_tool"]
@@ -192,6 +239,9 @@ General pattern:
 6. Assistant outputs the literal string [] to signal completion.
 
 {_ACT_RULES}
+
+{_FEWSHOT_INTRO}
+{example}
 
 {_OUTPUT_DIRECTIVE}
 {{
@@ -225,6 +275,9 @@ Follow this exact pattern:
 {_ACT_RULES_NO_SENTINEL}
 - The final assistant message must NOT contain any tool calls and must NOT be "[]".
 
+{_FEWSHOT_INTRO}
+{example}
+
 {_OUTPUT_DIRECTIVE}
 {{
   "messages": [
@@ -255,6 +308,9 @@ Follow this exact pattern:
 
 {_ACT_RULES}
 - The first assistant turn must NOT call any tool and must NOT invent a tool name.
+
+{_FEWSHOT_INTRO}
+{example}
 
 {_OUTPUT_DIRECTIVE}
 {{
@@ -350,6 +406,13 @@ def _extract_json(text: str) -> dict | None:
 # Validation
 # ---------------------------------------------------------------------------
 
+def _field_tokens(name: str) -> set[str]:
+    """Split a snake_case / camelCase field name into lowercased tokens (len>=3),
+    so natural phrasing ('starting point') can match a field ('startPoint')."""
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", name).replace("_", " ").lower()
+    return {p for p in re.findall(r"[a-z0-9]+", spaced) if len(p) >= 3}
+
+
 def _coerce_args(args) -> dict:
     if isinstance(args, dict):
         return args
@@ -433,8 +496,10 @@ def _validate(obj: dict, tool_names: set[str], mode: str, spec: dict) -> str | N
             tcid = m.get("tool_call_id")
             if not tcid:
                 return "tool message missing tool_call_id"
-            if content is None:
-                return "tool message missing content"
+            # Training schema requires string content; a dict/array tool result
+            # passes structured decoding off but is rejected at blend time.
+            if not isinstance(content, str) or not content.strip():
+                return "tool message content must be a non-empty string"
             if tcid not in seen_call_ids:
                 return "tool message tool_call_id matches no prior tool call"
 
@@ -455,13 +520,20 @@ def _validate(obj: dict, tool_names: set[str], mode: str, spec: dict) -> str | N
             pre = " ".join(
                 str(m.get("content", "")) for m in msgs[:first_tool_call_idx]
                 if m.get("role") == "assistant" and not m.get("tool_calls"))
-            if "?" not in pre:
-                return "clarify clarifying turn is not a question"
             omit = spec.get("omit_params") or []
+            # The clarifying turn must reference each omitted field — by exact
+            # (normalised) name OR a meaningful token of it, so natural phrasing
+            # like "starting point" matches 'startPoint'. A generic ask ("what
+            # details?") shares no token and is still rejected; the final-call key
+            # check below + the judge keep precision. (A statement like "I need
+            # your order_id" is a valid clarification — no '?' required.)
             norm_pre = pre.lower().replace("_", "").replace(" ", "")
+            pre_words = set(re.findall(r"[a-z0-9]+", pre.lower()))
             final_args = arg_dicts[-1] if arg_dicts else {}
             for p in omit:
-                if p.replace("_", "").lower() not in norm_pre:
+                named = (p.replace("_", "").lower() in norm_pre
+                         or bool(_field_tokens(p) & pre_words))
+                if not named:
                     return f"clarify turn does not name missing field {p!r}"
                 if p not in final_args:
                     return f"final call missing previously-omitted param {p!r}"

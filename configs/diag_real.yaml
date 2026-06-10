@@ -1,0 +1,13 @@
+extends: train_fp8.yaml
+run_name: diag_real_gas16
+output_subdir: diag_real_gas16
+tokenizer:
+  max_seq_length: 8192
+train:
+  max_steps: 4
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 16
+  logging_steps: 1
+  save_strategy: "no"
+  eval_strategy: "no"
+  report_to: []
