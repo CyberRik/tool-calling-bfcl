@@ -1,10 +1,11 @@
 # =============================================================================
-# train_fp8_sanity.yaml - 10-step FP8 sanity check
+# train_fp8_sanity.yaml - 20-step FP8 stability gate
 # =============================================================================
-# Quick validation that the FP8 pipeline works end-to-end. Launch via
-# `bash scripts/launch_fp8_benchmark.sh sanity` (or accelerate launch with
-# configs/accelerate_fp8_te.yaml) — FP8 comes from the accelerate launcher,
-# not this file. Use train_fp8.yaml for the full 100-step benchmark.
+# Fast end-to-end validation of the FP8 production path (MXFP8 + gradient
+# checkpointing + sdpa + seq 8192). Launch via
+# `bash scripts/launch_fp8_benchmark.sh sanity`. grad_accum=1 keeps the
+# per-microbatch memory identical to production while finishing in ~2 min.
+# Use train_fp8.yaml for the full 100-step run.
 # =============================================================================
 
 extends: train_fp8.yaml
@@ -13,6 +14,7 @@ run_name: fp8_sanity
 output_subdir: fp8_sanity
 
 train:
-  max_steps: 10
+  max_steps: 20
+  gradient_accumulation_steps: 1
   eval_strategy: "no"
   save_strategy: "no"

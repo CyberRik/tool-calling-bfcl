@@ -1,15 +1,15 @@
 # =============================================================================
-# train_fp8.yaml — FP8 benchmark configuration
+# train_fp8.yaml - FP8 production training config (EXP4: ToolMind, seq 8192)
 # =============================================================================
-# Extends train_toolmind.yaml unchanged (same model, dataset, LoRA, tokenizer).
-# Only adds benchmark-specific train: overrides.
+# Extends train_toolmind.yaml (same model, dataset, LoRA, tokenizer). Adds the
+# FP8 production overrides validated on GB10 (2026-06-10).
 #
 # FP8 IS NOT ENABLED BY THIS FILE. FP8 is enabled by the launcher, which runs
 # scripts/train.py under `accelerate launch --config_file
-# configs/accelerate_fp8_te.yaml` (mixed_precision: fp8, TE backend). All FP8
-# recipe settings (HYBRID format, DelayedScaling margin/interval/amax) live in
-# that accelerate config. Running this config with plain `python scripts/train.py`
-# trains in BF16. Use scripts/launch_fp8_benchmark.sh.
+# configs/accelerate_fp8_te.yaml` (mixed_precision: fp8, MXFP8 block scaling,
+# TE backend). The FP8 recipe lives entirely in that accelerate config. Running
+# this config with plain `python scripts/train.py` trains in BF16.
+# Launch with scripts/launch_fp8_benchmark.sh or scripts/run_fp8_pipeline.sh.
 # =============================================================================
 
 extends: train_toolmind.yaml
@@ -17,16 +17,20 @@ extends: train_toolmind.yaml
 run_name: fp8_exp3_v1
 output_subdir: fp8_exp3_v1
 
+model:
+  # FP8 (TE convert_model) path uses SDPA, not the FlashAttention-4 monkeypatch
+  # (never validated against te.Linear activations). Overrides base.yaml.
+  attn_implementation: sdpa
+
 train:
-  # Optimization: Maximize SM occupancy and disable VRAM-saving hacks
   per_device_train_batch_size: 1
   gradient_accumulation_steps: 32
-  # Gradient checkpointing is OFF for FP8. With it on, every decoder layer
-  # (including the custom FA4 attention) is recomputed inside the FP8 autocast
-  # during backward; that recompute re-fires TE's delayed-scaling amax update
-  # with a non-TE op in the graph, producing NaN scales -> NaN grads at step 1.
-  # Off = one clean FP8 fwd/bwd per step (also faster, no recompute).
-  # If this OOMs, lower per_device_train_batch_size before re-enabling GC.
+
+  # Gradient checkpointing is ON. REQUIRED at seq_len=8192: without it the full
+  # activation set is retained and the first forward OOMs (NVRM NV_ERR_NO_MEMORY)
+  # on GB10's unified memory. Safe under the MXFP8 recipe because MXFP8 keeps no
+  # amax history, so the checkpoint recompute reproduces identical FP8 scales
+  # (validated 20/20 steps, peak ~42 GB at seq 8192). Do NOT set false at 8192.
   gradient_checkpointing: true
 
   # torch.compile is incompatible with Transformer Engine's custom CUDA kernels
@@ -36,11 +40,11 @@ train:
   max_steps: 100
   logging_steps: 1
 
-  # Disable eval during benchmark - avoids a slow eval pass at step 100
+  # No eval during the run - avoids a slow eval pass at the end.
   eval_strategy: "no"
   load_best_model_at_end: false
 
-  # Enable wandb for logging loss/throughput during the run.
+  # W&B for loss/throughput logging.
   report_to: ["wandb"]
 
   # BF16 master weights / optimizer state; Accelerate+TE apply FP8 to the base

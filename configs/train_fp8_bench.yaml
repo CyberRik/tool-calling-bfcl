@@ -40,7 +40,9 @@ data:
   max_val_examples: 20
 
 train:
-  # 60 steps amortises FP8's first-step amax calibration so steady-state shows.
+  # 60 steps for steady-state step-time (MXFP8 has no amax warm-up).
+  # NOTE: GC=false below is a timing choice; at seq 8192 it will OOM - this
+  # harness caps max_train_examples, but lower max_seq_length if it OOMs.
   max_steps: 60
   per_device_train_batch_size: 2     # enough GEMM work for FP8 to matter
   gradient_accumulation_steps: 1
