@@ -19,6 +19,7 @@ wandb/
 *.log
 *.jsonl
 tests/
+unsloth_compiled_cache/
 
 # Generated model checkpoints and eval artifacts
 outputs/merged_*/
