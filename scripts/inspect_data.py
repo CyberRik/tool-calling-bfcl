@@ -20,7 +20,7 @@ def main(
     n: int = typer.Option(3, "--n", help="how many examples to print"),
 ):
     cfg = apply_env_overrides(load_config(config))
-    path = resolve_path(cfg.paths.train_processed) / "train_with_toolmind_10k.jsonl"
+    path = resolve_path(cfg.paths.train_processed) / "exp4_40k_merged.jsonl"
     if not path.exists():
         typer.echo(f"ERROR: no processed dataset at {path}. Run preprocess first.",
                    err=True)
