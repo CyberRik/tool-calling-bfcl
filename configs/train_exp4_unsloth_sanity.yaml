@@ -1,0 +1,22 @@
+# =============================================================================
+# train_exp4_unsloth_sanity.yaml — 20-step gate for the EXP4 Unsloth path
+# =============================================================================
+# Quick GB10 gate: exercises NF4 4-bit training + train_on_responses_only +
+# seq 16384 end-to-end for 20 steps. Use BEFORE the full run. The 1-row overfit
+# gate is the --overfit/overfit_single_batch variant; this is the full-batch
+# 20-step run that logs peak VRAM and a stable loss curve.
+#
+#   python scripts/train.py -c configs/train_exp4_unsloth_sanity.yaml --resume none
+# =============================================================================
+
+extends: train_exp4_unsloth.yaml
+
+run_name: exp4_unsloth_sanity20
+output_subdir: exp4_unsloth_sanity20
+
+train:
+  max_steps: 20
+  logging_steps: 1
+  save_strategy: "no"
+  eval_strategy: "no"
+  num_train_epochs: 1
