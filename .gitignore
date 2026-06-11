@@ -30,6 +30,11 @@ outputs/bfcl_results_*/
 
 
 
+# Demo artifacts + stray logs (prevent re-accumulation)
+demo/output/
+runtime/*.lo
+outputs/taubench/
+
 # Editors
 .vscode/
 .idea/
