@@ -1,7 +1,7 @@
-"""Unsloth NF4 QLoRA training entry for EXP4 (Qwen3-8B tool-calling).
+"""Unsloth NF4 QLoRA training entry for EXP5 (Qwen3-8B tool-calling).
 
 This is the single production training path after the FP8/TE retirement
-(decision: memory/project_exp4_unsloth_decision). It is intentionally
+(decision: memory/project_exp5_unsloth_decision). It is intentionally
 decoupled from the legacy `trainer.py` (which is TE/FA4-shaped) but reuses the
 framework-agnostic reliability stack: notifier, watchdog, status store, and the
 Clean/Overfit/Status callbacks.
@@ -15,7 +15,7 @@ Key choices (audited 2026-06-11):
     response_part="<|im_start|>assistant\n"). PROVEN no tool-output leakage:
     Qwen3 folds role=="tool" into user turns (0/600 rows leak).
   - max_seq_length = 16384. Run the overlong pre-pass
-    (scripts/prepare_exp4_blend.py) on the blend FIRST so Unsloth never blind-
+    (scripts/prepare_exp5_blend.py) on the blend FIRST so Unsloth never blind-
     cuts; every row arrives <= max_seq_length.
   - enable_thinking=False on render is a documented no-op for training (kept
     explicit). Data is mixed (ToolMind 100% <think>, 30k base 0%).
@@ -127,12 +127,12 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
     # ---- Dataset: render to text; train_on_responses_only masks later ----
     train_file = cfg.data.get("train_file")
     if not train_file:
-        raise ValueError("cfg.data.train_file must point at the overlong-safe EXP4 blend.")
+        raise ValueError("cfg.data.train_file must point at the overlong-safe EXP5 blend.")
     processed_file = resolve_path(train_file)
     if not processed_file.exists():
         raise FileNotFoundError(
             f"Training file not found: {processed_file}. Run "
-            "scripts/prepare_exp4_blend.py to produce the overlong-safe blend."
+            "scripts/prepare_exp5_blend.py to produce the overlong-safe blend."
         )
 
     rows = _load_rows(processed_file)

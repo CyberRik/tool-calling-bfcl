@@ -26,8 +26,8 @@
 #     --shm-size=64g \
 #     toolcall-unsloth:latest \
 #     python scripts/train_unsloth.py \
-#       --data data/train/processed/exp4_40k_merged.jsonl \
-#       --out  outputs/checkpoints/unsloth_exp4
+#       --data data/train/processed/exp5_blend_8192safe.jsonl \
+#       --out  outputs/checkpoints/unsloth_exp5
 #
 # Run (interactive):
 #   docker run --rm -it --gpus all \

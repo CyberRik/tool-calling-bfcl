@@ -1,30 +1,30 @@
 # =============================================================================
-# train_exp4_unsloth.yaml — EXP4 production: Unsloth NF4 QLoRA (Qwen3-8B)
+# train_exp5_unsloth.yaml — EXP5 production: Unsloth NF4 QLoRA (Qwen3-8B)
 # =============================================================================
 # Single production training path after the FP8/TE retirement.
 # Engine = unsloth -> scripts/train.py dispatches to
 # src/toolcall_lm/training/unsloth_trainer.py (FastLanguageModel +
 # train_on_responses_only). Decision/evidence:
-# docs/research/{exp4_prepass_validation,behavioral_subset_validation,
+# docs/research/{exp5_prepass_validation,behavioral_subset_validation,
 # sm121_bitsandbytes_validation}.md
 #
 # PREREQUISITE: run the overlong-safety pre-pass FIRST so Unsloth never
 # blind-cuts a tool call:
-#   python scripts/prepare_exp4_blend.py \
-#     --in  data/train/processed/exp4_blend_50k.jsonl \
-#     --out data/train/processed/exp4_blend_8192safe.jsonl \
+#   python scripts/prepare_exp5_blend.py \
+#     --in  data/train/processed/exp5_blend_50k.jsonl \
+#     --out data/train/processed/exp5_blend_8192safe.jsonl \
 #     --model Qwen/Qwen3-8B --max-seq-length 8192
 #
 # Launch:
-#   python scripts/train.py -c configs/train_exp4_unsloth.yaml --resume none
+#   python scripts/train.py -c configs/train_exp5_unsloth.yaml --resume none
 # =============================================================================
 
 extends: train_common.yaml
 
 engine: unsloth                       # routes to unsloth_trainer.run_training
 
-run_name: exp4_unsloth_nf4_qlora
-output_subdir: exp4_unsloth_nf4
+run_name: exp5_unsloth_nf4_qlora
+output_subdir: exp5_unsloth_nf4
 
 model:
   # OPTION B: base Qwen3-8B, NF4 applied at load by FastLanguageModel.
@@ -39,7 +39,7 @@ model:
 tokenizer:
   # 8192: turn-aware pre-pass keeps 99.5% of ToolMind chains intact at this cap
   # (only ~0.5% lose an old turn; final assistant target + EOS always preserved).
-  # MUST match the pre-pass cap (exp4_blend_8192safe.jsonl) or Unsloth blind-cuts.
+  # MUST match the pre-pass cap (exp5_blend_8192safe.jsonl) or Unsloth blind-cuts.
   max_seq_length: 8192
 
 # LoRA (r16/a32/drop0.05, 7 projections) inherited from train_common.yaml.
@@ -84,9 +84,9 @@ train:
   overfit_single_batch: false
 
 data:
-  # Overlong-SAFE blend produced by scripts/prepare_exp4_blend.py.
+  # Overlong-SAFE blend produced by scripts/prepare_exp5_blend.py.
   # (30k base + 10k ToolMind + Clarify 4k + StopLoop 3.5k + Abstain 2.5k.)
-  train_file: data/train/processed/exp4_blend_8192safe.jsonl
+  train_file: data/train/processed/exp5_blend_8192safe.jsonl
   val_fraction: 0.03
   split_seed: 1234
   max_val_examples: 200
@@ -94,4 +94,4 @@ data:
 tracking:
   use_wandb: true
   project: toolcall_lm
-  tags: ["exp4", "unsloth", "nf4-qlora", "qwen3-8b", "seq8192"]
+  tags: ["exp5", "unsloth", "nf4-qlora", "qwen3-8b", "seq8192"]

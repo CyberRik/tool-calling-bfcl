@@ -1,4 +1,4 @@
-"""Offline overlong-safety pre-pass for the EXP4 blend (Unsloth NF4 QLoRA).
+"""Offline overlong-safety pre-pass for the EXP5 blend (Unsloth NF4 QLoRA).
 
 WHY THIS EXISTS
 ---------------
@@ -19,9 +19,9 @@ never broken. Rows that cannot fit even minimally are dropped (≈0.5% at 8192,
 Run this ONCE, offline, before training. The trainer then receives data where
 every row is <= max_seq_length, so Unsloth never performs a blind cut.
 
-    python scripts/prepare_exp4_blend.py \
-        --in  data/train/processed/exp4_blend_50k.jsonl \
-        --out data/train/processed/exp4_blend_16384safe.jsonl \
+    python scripts/prepare_exp5_blend.py \
+        --in  data/train/processed/exp5_blend_50k.jsonl \
+        --out data/train/processed/exp5_blend_16384safe.jsonl \
         --model Qwen/Qwen3-8B \
         --max-seq-length 16384
 
@@ -68,7 +68,7 @@ def _source_of(row: dict) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(
-        description="Turn-aware overlong-safety pre-pass for the EXP4 blend."
+        description="Turn-aware overlong-safety pre-pass for the EXP5 blend."
     )
     ap.add_argument("--in", dest="in_path", required=True, help="Input blend JSONL")
     ap.add_argument("--out", dest="out_path", required=True, help="Output safe JSONL")
@@ -154,7 +154,7 @@ def main() -> None:
         json.dump(manifest, fm, indent=2)
 
     print("\n" + "=" * 60)
-    print(f"  EXP4 overlong-safety pre-pass @ max_seq_length={cap}")
+    print(f"  EXP5 overlong-safety pre-pass @ max_seq_length={cap}")
     print("=" * 60)
     print(f"  rows in           : {n_total}")
     print(f"  kept untouched    : {n_kept_untouched}")

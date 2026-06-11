@@ -1,8 +1,8 @@
-# EXP4 Overlong Pre-pass Validation
+# EXP5 Overlong Pre-pass Validation
 
 **Date:** 2026-06-11
-**Blocker:** #2 of the EXP4 Unsloth migration
-**Script under test:** `scripts/prepare_exp4_blend.py`
+**Blocker:** #2 of the EXP5 Unsloth migration
+**Script under test:** `scripts/prepare_exp5_blend.py`
 **Tokenizer:** `Qwen/Qwen3-8B` (real chat template; `tools=...`, `enable_thinking=False`)
 
 ---
@@ -23,9 +23,9 @@ GB10 box; the same command runs there (see "Production run").
 
 ---
 
-## Result — full run on the local 40k EXP4 proxy @ 16384
+## Result — full run on the local 40k EXP5 proxy @ 16384
 
-Input: `data/train/processed/exp4_40k_merged.jsonl` (40,000 rows = 30k base + 10k
+Input: `data/train/processed/exp5_40k_merged.jsonl` (40,000 rows = 30k base + 10k
 ToolMind blend), cap = 16384.
 
 | Metric | Value |
@@ -58,7 +58,7 @@ production blend this breaks down per subset.)
 
 | File | p50 | p95 | max | > 8192 |
 |---|---|---|---|---|
-| `exp4_base_30k.jsonl` | 502 | 1015 | 4,931 | **0 (0.00%)** |
+| `exp5_base_30k.jsonl` | 502 | 1015 | 4,931 | **0 (0.00%)** |
 | `toolmind_10k.jsonl` | 6,039 | 13,623 | 30,574 | **2,364 (23.64%)** |
 
 → Overlong is **entirely a ToolMind phenomenon**; the 30k base never exceeds even
@@ -82,9 +82,9 @@ Confirms turn-aware truncation preserves the target in every case (the naive-cut
 ## Production run (GB10, with the real 50k blend)
 
 ```bash
-python scripts/prepare_exp4_blend.py \
-  --in  data/train/processed/exp4_blend_50k.jsonl \
-  --out data/train/processed/exp4_blend_16384safe.jsonl \
+python scripts/prepare_exp5_blend.py \
+  --in  data/train/processed/exp5_blend_50k.jsonl \
+  --out data/train/processed/exp5_blend_16384safe.jsonl \
   --model Qwen/Qwen3-8B \
   --max-seq-length 16384
 ```
