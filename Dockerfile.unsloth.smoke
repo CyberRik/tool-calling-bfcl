@@ -1,0 +1,42 @@
+# Lightweight smoke-test image — no source builds.
+# Use this to verify GPU access, model load, and generation before building
+# the full production image (Dockerfile.unsloth).
+#
+# Build:  sudo docker build -f Dockerfile.unsloth.smoke -t toolcall-unsloth-smoke .
+# Run:
+#   sudo docker run --rm --gpus all \
+#     -v ~/toolcalllm:/workspace \
+#     -v ~/hf_cache:/root/.cache/huggingface \
+#     toolcall-unsloth-smoke \
+#     python3 scripts/smoke_test_unsloth.py
+
+ARG IMAGE=nvidia/cuda:12.8.0-devel-ubuntu22.04
+FROM ${IMAGE}
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV CUDA_HOME=/usr/local/cuda
+ENV PATH=$CUDA_HOME/bin:$PATH
+ENV LD_LIBRARY_PATH=$CUDA_HOME/lib64:$LD_LIBRARY_PATH
+
+RUN apt-get update && apt-get install -y \
+    python3 python3-pip git \
+    && rm -rf /var/lib/apt/lists/*
+
+# PyTorch for CUDA 12.x (cu124 wheels are compatible with CUDA 12.8 runtime)
+RUN pip3 install --no-cache-dir \
+    torch \
+    --index-url https://download.pytorch.org/whl/cu124
+
+# Unsloth stack — pinned to Unsloth's DGX Spark tested recipe
+RUN pip3 install --no-cache-dir --no-deps transformers==4.56.2 trl==0.22.2 && \
+    pip3 install --no-cache-dir bitsandbytes==0.48.0 && \
+    pip3 install --no-cache-dir --no-deps unsloth unsloth_zoo && \
+    pip3 install --no-cache-dir \
+        "peft>=0.13.0" \
+        "accelerate>=0.34.0" \
+        "datasets>=2.20.0" \
+        sentencepiece \
+        protobuf \
+        hf_transfer
+
+WORKDIR /workspace
