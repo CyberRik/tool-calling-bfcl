@@ -4,7 +4,8 @@
 #   - Base image : nvcr.io/nvidia/pytorch:25.11-py3 (PyTorch pre-installed)
 #   - transformers: 4.56.2   (was 5.2.0  — Unsloth's tested version)
 #   - trl        : 0.22.2   (was 0.26.1 — Unsloth's tested version)
-#   - bitsandbytes: 0.48.0  (was 1.33.7-preview continuous-release wheel)
+#   - bitsandbytes: 0.49.2  (NOT 0.48.0 — Unsloth blacklists 0.48.0; 0.49.2 is the
+#                  version verified running on the GB10 box's sm_121 venv)
 #   - Removed    : causal-conv1d, mamba_ssm, flash-linear-attention, torchao,
 #                  torchvision  (none needed for Qwen3-8B standard training)
 #   - Added      : gguf>=0.10.0 for model.save_pretrained_gguf()
@@ -94,7 +95,7 @@ RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
 # does not fight with them; then install unsloth which will use these versions.
 RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
     pip install --no-deps transformers==4.56.2 trl==0.22.2 && \
-    pip install bitsandbytes==0.48.0 && \
+    pip install bitsandbytes==0.49.2 && \
     pip install --no-deps unsloth unsloth_zoo && \
     pip install \
         "peft>=0.13.0" \
