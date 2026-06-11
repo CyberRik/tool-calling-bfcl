@@ -1,0 +1,116 @@
+# Unsloth training image for Qwen3-8B on DGX Spark GB10 (sm_121 / aarch64).
+#
+# Key differences from the BF16/FP8 Dockerfile:
+#   - Base image : nvcr.io/nvidia/pytorch:25.11-py3 (PyTorch pre-installed)
+#   - transformers: 4.56.2   (was 5.2.0  — Unsloth's tested version)
+#   - trl        : 0.22.2   (was 0.26.1 — Unsloth's tested version)
+#   - bitsandbytes: 0.48.0  (was 1.33.7-preview continuous-release wheel)
+#   - Removed    : causal-conv1d, mamba_ssm, flash-linear-attention, torchao,
+#                  torchvision  (none needed for Qwen3-8B standard training)
+#   - Added      : gguf>=0.10.0 for model.save_pretrained_gguf()
+#   - FA4 is NOT installed — Unsloth manages its own fused attention (FA2/xformers)
+#
+# Build:
+#   docker build \
+#     --build-arg HF_TOKEN=<your-token> \
+#     -f Dockerfile.unsloth \
+#     -t toolcall-unsloth:latest .
+#
+# Run (training):
+#   docker run --rm --gpus all \
+#     -v $(pwd):/workspace \
+#     -v $HOME/.cache/huggingface:/root/.cache/huggingface \
+#     -e HF_TOKEN=$HF_TOKEN \
+#     -e WANDB_API_KEY=$WANDB_API_KEY \
+#     --shm-size=64g \
+#     toolcall-unsloth:latest \
+#     python scripts/train_unsloth.py \
+#       --data data/train/processed/exp4_40k_merged.jsonl \
+#       --out  outputs/checkpoints/unsloth_exp4
+#
+# Run (interactive):
+#   docker run --rm -it --gpus all \
+#     -v $(pwd):/workspace \
+#     -v $HOME/.cache/huggingface:/root/.cache/huggingface \
+#     --shm-size=64g \
+#     toolcall-unsloth:latest bash
+
+ARG IMAGE=nvcr.io/nvidia/pytorch:25.11-py3
+
+FROM ${IMAGE}
+
+# The pytorch base image already sets CUDA paths; repeat them so source builds
+# (triton, xformers, flash-attn) reliably find nvcc regardless of base changes.
+ENV CUDA_HOME=/usr/local/cuda
+ENV CUDA_PATH=$CUDA_HOME
+ENV PATH=$CUDA_HOME/bin:$PATH
+ENV LD_LIBRARY_PATH=$CUDA_HOME/lib64:$LD_LIBRARY_PATH
+ENV C_INCLUDE_PATH=$CUDA_HOME/include:$C_INCLUDE_PATH
+ENV CPLUS_INCLUDE_PATH=$CUDA_HOME/include:$CPLUS_INCLUDE_PATH
+
+RUN --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    sed -i 's|archive.ubuntu.com|jp.archive.ubuntu.com|g' /etc/apt/sources.list 2>/dev/null || true && \
+    sed -i 's|http://security.ubuntu.com/ubuntu|http://jp.archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list 2>/dev/null || true && \
+    apt-get update && apt-get install -y \
+        build-essential \
+        git \
+        cmake \
+    && rm -rf /var/lib/apt/lists/*
+
+# Triton from source for Blackwell sm_121.
+# The pytorch base image ships triton but without sm_121 tuning.
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    git clone https://github.com/triton-lang/triton.git && \
+    cd triton && \
+    git checkout c5d671f91d90f40900027382f98b17a3e04045f6 && \
+    pip install -r python/requirements.txt && \
+    pip install . && \
+    cd ..
+
+# xformers from source for Blackwell sm_121 (Unsloth uses xformers attention kernels).
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    git clone -b v0.0.33 --depth=1 https://github.com/facebookresearch/xformers --recursive && \
+    cd xformers && \
+    TORCH_CUDA_ARCH_LIST="12.1" python setup.py install && \
+    cd ..
+
+ENV FLASH_ATTN_CUDA_ARCHS="121"
+ENV NVCC_THREADS=2
+ENV MAX_JOBS=16
+ENV FLASH_ATTENTION_FORCE_BUILD="TRUE"
+
+# flash-attention 2.x (FA2, NOT FA4).
+# Unsloth patches FA2 internally — do not install flash-attn 4 in this image.
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    git clone https://github.com/Dao-AILab/flash-attention \
+    && cd flash-attention \
+    && git checkout v2.8.2 \
+    && TORCH_CUDA_ARCH_LIST="12.1" MAX_JOBS=8 pip install . --no-build-isolation \
+    && cd ..
+
+# Unsloth stack — pinned to Unsloth's DGX Spark tested recipe.
+# Install transformers + trl with --no-deps first so unsloth's --no-deps install
+# does not fight with them; then install unsloth which will use these versions.
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    pip install --no-deps transformers==4.56.2 trl==0.22.2 && \
+    pip install bitsandbytes==0.48.0 && \
+    pip install --no-deps unsloth unsloth_zoo && \
+    pip install \
+        "peft>=0.13.0" \
+        "accelerate>=0.34.0" \
+        "datasets>=2.20.0" \
+        hf_transfer \
+        ipywidgets widgetsnbextension
+
+# GGUF export: unsloth model.save_pretrained_gguf() requires the gguf package.
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    pip install "gguf>=0.10.0"
+
+WORKDIR /workspace
+
+COPY ./requirements.txt ./requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    pip install -r requirements.txt
+
+RUN which nvcc && nvcc --version
