@@ -3,7 +3,7 @@
 > Living scratchpad for in-flight ideas. Status legend:
 > `[ ]` todo · `[~]` in progress · `[x]` done · `[?]` needs decision/spike
 
-_Last updated: 2026-06-09_
+_Last updated: 2026-06-11_
 
 ---
 
@@ -17,13 +17,22 @@ _Last updated: 2026-06-09_
         miss_func 10.5 / long_ctx 13.5. Failure shape = **narrate-instead-of-act**
         (158/800 prose turns; `<think>` leak only 1/800). All-or-nothing per trajectory
         amplifies per-turn prose errors. Single-turn AST already ~95%.
-  - [x] **Lever 1 built:** `--mode {recovery,miss_param,miss_func}` added to multiturn
-        generator + per-mode templates + "action-turn = call-only" validator. 8/8 unit
-        tests pass. Auto-outputs `synthetic_multiturn_<mode>.jsonl`.
-  - [ ] Generate full batches: ~2–3k recovery, ~1.5–2k miss_param, ~1.5–2k miss_func, + negatives
-  - [ ] Preprocess + blend (new MT ~10–20% of mix, replay old data to guard 95% AST)
-  - [ ] Continue-train exp3 adapter; re-run BFCL multi-turn **per-subset**; AST regression guard
-  - [ ] Lever 2 (parallel): DPO pairs from real failures (chosen=correct call, rejected=prose)
+  - [x] **Lever 1 built + retargeted to measured failure modes (→ exp5 data):** `--mode {clarify,stop_loop,abstain}`
+        (clarify→INVALID_PARAMETER, stop_loop→INFINITE_LOOP, abstain→BFCL miss_func). Hardened this
+        session: **structured-JSON decoding (xgrammar)** → invalid JSON / narration-on-call-turn now
+        *impossible*; **few-shot exemplar per mode**; script-controlled domain + 50/30/20 clarify
+        sub-type quota + pre-selected omitted param; behavioural validator (names+fills field, ≥2
+        differing stop_loop calls, id pairing, string tool-content); recalibrated judge (behaviour
+        only, not placeholder-IDs); overwrite-by-default + `--append`. ⚠️ still uncommitted working tree.
+  - [~] **Scale generation (RUNNING):** clarify ✅ **3984/4300 (92.7%, 0 json_parse_fail)**;
+        stop_loop ⏳ running (4100); abstain ⏳ pending — likely **skip for mid-term build** (lowest
+        priority, BFCL-only). NOTE: output writes only at end-of-mode (after judge) → don't kill mid-mode.
+  - [ ] Blend (**isolated raw dir!**) clarify+stop_loop → base `exp4_40k_merged` → `train_with_synthetic_exp5_50k`
+        (⚠️ your in-flight chained command writes `..._exp4_50k` — rename the output to `exp5` for clarity)
+  - [ ] Continue-train **exp5**; re-run BFCL multi-turn **per-subset** (miss_param/miss_func); AST regression guard
+  - [ ] Lever 2 (parallel): DPO pairs from real failures (chosen=correct call, rejected=prose) —
+        **add `narrate_instead_of_act` corruption strategy** (current pairs are arg/tool corruption only,
+        which the model already discriminates well → low headroom; see DPO memory note)
 - [?] **"Hardgen" dataset — make the data harder / better**
   - [ ] Failure-driven generation: mine student failures, target teacher at those categories
   - [ ] Harder cases: nested JSON, multi-tool, missing/ambiguous args, long context
@@ -57,13 +66,16 @@ _Last updated: 2026-06-09_
       Validated under `accelerate launch`: `MIXED_PRECISION: fp8`, `FP8_BACKEND: TE`. ✓
     - Added `configs/train_fp8_bench.yaml` — shared bf16-vs-FP8 bench (plain LoRA r=16,
       sdpa pinned so FP8 is the only variable, 60 steps, bsz 2). Config merge validated. ✓
-  - [ ] **Benchmark (heavy run — user launches):** bf16 baseline vs FP8 arm; compare
+  - [~] **Benchmark (heavy run — user launches):** diagnostic runs executing (`diag_real_gas16`,
+    gas=16); record results here. bf16 baseline vs FP8 arm; compare
     `train_samples_per_second`. Validation checkpoints:
     - (a) log shows TE converting base `nn.Linear` → `te.Linear` (else no speedup);
     - (b) loss curve sane vs bf16 (no NaN/divergence);
     - (c) record step-time / samples-per-sec delta + peak memory.
-  - [ ] Follow-ups: validate **DoRA+FP8** (base_layer.weight interaction); try
-    `use_mxfp8_block_scaling: true` (Blackwell MXFP8); test flash_attention_4 + FP8.
+  - [x] **MXFP8 (`use_mxfp8_block_scaling`) tried in exp4 → NOT fruitful:** stalled at the first
+    step on the GB10. Likely TE/Blackwell-unsuited without custom kernels (unconfirmed). Parked.
+  - [ ] Follow-ups: validate **DoRA+FP8** (base_layer.weight interaction); test flash_attention_4 + FP8.
+  - Note: **exp4 = this FP8/MXFP8 training trial. exp5 = the synthetic failure-targeted model** (§1).
 
 ## 3. Performance / Optimization
 
@@ -75,31 +87,87 @@ _Last updated: 2026-06-09_
 
 - [ ] **Refresh leaderboards / scores** (TauBench + others)
   - [ ] TauBench (note: exp3 model scored 0 — never called tools; investigate)
-  - [ ] BFCL updated scores
+  - [ ] BFCL updated scores — **exp5** per-subset (miss_param/miss_func)
   - [ ] Clean, presentable eval progression table (baseline → each milestone)
+  - [ ] **Multi-turn lift levers (cheap, no retrain):** exp3 MT failures are mostly genuine
+        (`instance_state_mismatch`, `force_terminated`) — *not* harness bugs. Recoverable portion =
+        narrate/stop-early → (a) stronger eval **system prompt** ("emit only the call, keep going
+        until done"), (b) **greedy decoding** (temp 0), (c) confirm `-FC` handler + tool-call-parser
+        so exp5 isn't scored a spurious 0. "Perfect" MT is NOT realistic short-term — frame honestly.
 
 ## 5. Demo
 
-- [ ] **Live demo of our model**
-  - [ ] Serve our model via OpenAI-compatible endpoint
-  - [ ] Wire into **opencode** as the backing model
-  - [ ] Try **LibreChat** as a UI front-end
+> ⚠️ Model is strong single/parallel (92–96%) but weak long-horizon agentic (MT 16.6%, TauBench 1/115).
+> Demo MUST play to strengths and be **recorded** (never live-bet an 8B model in an agent loop).
+> Serving needs the GPU free (busy with gen until ~done) — same window as eval.
+
+- [~] **A. (RECOMMENDED) Custom scoped tool-calling demo, recorded — CODE BUILT.** In `demo/`:
+      `tools.py` (6 tools), `app.py` (Gradio chat + tool loop, renders 🔧 calls), `serve_demo.sh`
+      (proven vllm/hermes flags), `demo_script.md` (5 prompts + talking points + base-vs-final).
+      Tools (hybrid, **no API key needed**): `get_weather` (Open-Meteo) + `convert_currency`
+      (frankfurter) are **real & keyless — verified live**; `create_file` writes a real file;
+      `web_search`/`send_email`/`get_calendar` are deterministic stubs. All have network-failure
+      fallbacks → can't fail on stage. Verified offline (schemas, dispatch, robustness).
+  - [ ] **Remaining (needs GPU free):** `pip install gradio` into `.venv` → `./demo/serve_demo.sh`
+        → `python demo/app.py` → dry-run 5 prompts (hero shot #2 = 3 parallel weather calls) → record.
+  - [ ] **Optional upgrade:** real `web_search` via a **Tavily** key (`TAVILY_API_KEY`, with stub
+        fallback) — the one key worth adding. Keep email/calendar stubbed (live-send/OAuth risk).
+        Could also add keyless Wikipedia/time tools for variety.
+- [ ] **B. (only if insisted) Real agent harness** (opencode/Cline) — constrain to **1–2 step**
+      rehearsed tasks ("create a file with this text", "read & summarize this file"), never multi-step
+      refactors. Test it actually drives our served model first. High risk: exact regime where the
+      model is weakest + protocol/format fragility.
+- [ ] **Base-vs-final side-by-side:** same prompts to stock base model vs our finetune — show (1)
+      natural-language chat quality and (2) tool-calling (base narrates/hallucinates calls; ours emits
+      clean calls). The before/after is the most legible "wow" for non-technical viewers.
+- [ ] Serve via OpenAI-compatible endpoint (vLLM, correct FC parser); record a screen capture.
 
 ## 6. Mid-term Presentation (Japanese 🇯🇵)
 
 - [ ] Build slide deck in Japanese
   - [ ] Dataset description (sources, sizes, blend, synthetic additions)
+  - [ ] **Dataset analysis:** the split + how it *evolved* — xLAM 60k → +ToolACE (TUS-filtered) →
+        +ToolMind 10k → + targeted synthetic (clarify/stop_loop/abstain). Composition viz
+        (pie/sankey), why each source was added, dedup/filtering. Show **a real generated example**.
   - [ ] **Evaluation progress from the start** — clean, honest progression
   - [ ] Method overview (SFT → RL → quantisation)
   - [ ] Demo screenshots / recording
   - [ ] Updated leaderboard scores
 
+  **Wow-factor candidates (pick 2–3 that land):**
+  - [ ] **Live/recorded demo** (Section 5) — the single biggest hook for non-technical viewers.
+  - [ ] **Base-vs-final before/after** — side-by-side chat + tool-calling; instantly legible.
+  - [ ] **The "diagnose → generate → retrain" loop diagram** — shows method/rigor: we *measured* the
+        failure, *built data to fix it*, retrained. (Frontier-lab-style closed loop.)
+  - [ ] **Headline numbers that pop:** "96% single-turn tool accuracy", "~2,751 distinct tools",
+        "~10k targeted examples auto-generated by a 72B teacher with structured decoding".
+  - [ ] **Eval progression chart** (line/bar, baseline → each milestone) — the data story in one image.
+  - [ ] Honest "hard problem" framing: multi-turn agentic is the frontier; here's our attack on it.
+
 ## 7. Phase 2 Planning
 
 - [?] **Finalise the Phase 2 idea / scope** (lock direction before deep execution)
+
+## 8. Backlog / if-time (post mid-term)
+
+- [ ] **Benchmark with smaller models** — same data/recipe on smaller bases (e.g. Qwen3-4B/1.7B,
+      Llama-3.2-3B) → accuracy-vs-size curve; find the smallest model that holds tool-calling quality
+      (deployment/cost story for the deck).
+- [ ] **Find a better quantisation technique** — current teacher AWQ; for *serving our model* compare
+      AWQ vs GPTQ vs bf16 (and MXFP8 **only if** the exp4 step-1 stall is ever resolved — see §2);
+      measure tok/s + accuracy delta on BFCL. Tie into FP8 training work (§2) — quantised train + serve.
+- [ ] **Commit the synthetic generator** — still uncommitted working tree; got reverted twice already.
+- [ ] **Abstain family** — finish/run later (skipped for mid-term build) for the "final final" model.
+- [ ] **What's likely still left (review):**
+  - [ ] End-to-end repro script (gen → blend → train → eval) so exp5 is one command.
+  - [ ] Dedup / diversity audit of the synthetic set before training (n-gram/embedding).
+  - [ ] Decide blend ratio (synthetic % of mix) + replay old data to guard the 95% single-turn AST.
+  - [ ] Tool-sampling bias toward multi-step/stateful APIs (toolmind tools are flatter than TauBench).
+  - [ ] Serving cost/latency numbers for the demo model (for the deployment slide).
 
 ---
 
 ### Notes / open questions
 - Single GB10 box → one 72B teacher at a time; sequential generation only.
 - Relevant memory: synthetic-data-gen env, DPO resume state, TauBench eval state.
+- Output writes only at end-of-mode (after judge) → never kill a gen run mid-mode.

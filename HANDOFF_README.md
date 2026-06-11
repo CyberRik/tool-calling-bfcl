@@ -23,6 +23,8 @@
 13. [Failure Taxonomy & Debugging Guide](#13-failure-taxonomy--debugging-guide)
 14. [Critical Bugs Found & Fixed (The Hall of Shame)](#14-critical-bugs-found--fixed-the-hall-of-shame)
 15. [Architectural Upgrades — The Roadmap](#15-architectural-upgrades--the-roadmap)
+16. [Future Directions / Roadmap](#16-future-directions--roadmap)
+17. [Demo — Live Tool-Calling](#17-demo--live-tool-calling-demo)
 
 ---
 
@@ -199,7 +201,7 @@ ToolCallLM/
 │   └── validate_checkpoint.py  ← verify adapter is loadable
 │
 ├── synthetic_data_gen/          ← MUST run from parent venv
-│   ├── generate_synthetic_multiturn.py  ← 72B teacher → error-recovery examples
+│   ├── generate_synthetic_multiturn.py  ← 72B teacher → clarify/stop_loop/abstain (structured-JSON)
 │   ├── generate_synthetic_negatives_72b.py ← 72B teacher → refusal examples
 │   └── tool_sampler.py          ← reads real tools from processed dataset
 │
@@ -944,18 +946,29 @@ The Exp 3 model was evaluated on TauBench and scored **0 — it never calls any 
 
 ## 11. Synthetic Data Generation Pipeline
 
-### Why Synthetic Data?
+### Why Synthetic Data? (exp5 — failure-targeted)
 
-The base dataset (`train_with_toolmind_10k.jsonl`) has two structural gaps:
+> **Experiment lineage:** exp3 = ToolACE+xLAM+ToolMind SFT. **exp4 = FP8/MXFP8 training trial**
+> (MXFP8 **stalled at step 1** on the GB10 — likely TE/Blackwell-unsuited without custom kernels;
+> FP8 ran). **exp5 = this synthetic, failure-targeted dataset** continue-trained on the exp4/40k base.
 
-| Gap | Effect |
-|---|---|
-| Nearly all examples show a *correct first attempt* | Model never learns to recover from tool errors at inference time |
-| No examples where the right answer is *not* calling a tool | Model over-triggers, calling tools for out-of-domain queries |
+The generator no longer makes generic "error-recovery" data — it targets the **measured** BFCL/TauBench failure modes directly. `generate_synthetic_multiturn.py` has three modes (`--mode`):
 
-Synthetic data patches both gaps using a **72B teacher model** (`/home/team-a/Desktop/qwen2.5-72b-instruct-awq`) served via vLLM with AWQ quantization.
+| Mode | Family | Targets failure | Shape |
+|---|---|---|---|
+| `clarify` | ToolMind-Clarify | `INVALID_PARAMETER` (hallucinated args) | user omits/mis-formats required param → assistant asks for the **named** field → user supplies → correct call → `[]` |
+| `stop_loop` | ToolMind-StopLoop | `INFINITE_LOOP` | call → error → **different** retry → error → diagnose & stop (no `[]`) |
+| `abstain` | ToolMind-Abstain | BFCL `multi_turn_miss_func` | unsupported ask → decline (no fabricated tool) → covered follow-up → call → `[]` |
 
-**Critically:** The generation scripts sample tools from the *existing processed training data*. This means every synthetic example uses real tool schemas from the training distribution. There are no hardcoded toy APIs like GorillaFileSystem that would never appear at inference time.
+Served via a **72B teacher** (`/home/team-a/Desktop/qwen2.5-72b-instruct-awq`, AWQ + vLLM). Tools are sampled from the *existing processed training data* — every example uses real schemas, no toy APIs.
+
+**Robustness (why rejects are low):**
+- **Structured-JSON decoding** (vLLM `StructuredOutputsParams` / xgrammar, per-example tool-name enum) → invalid JSON and narration-on-a-tool-call-turn are *structurally impossible*. This alone fixed the dominant reject class (was 30–60% `json_parse_failed` → ~0).
+- **Script-controlled spec** (`_make_spec`): domain + clarify 50/30/20 sub-type quota + pre-selected omitted param, so the validator can check *behaviour* (clarifying turn names the field, final call fills it).
+- **Few-shot exemplar** per mode + behavioural validator + recalibrated **`--judge`** pass (behaviour only — does NOT reject placeholder IDs).
+- Output **overwrites** `synthetic_multiturn_<mode>.jsonl` by default (`--append` to accumulate). ⚠️ Writes only at end-of-mode (after judge) — never kill a run mid-mode.
+
+Observed yield: **clarify 92.7% (3984/4300, 0 json_parse_fail)**.
 
 ### Running Generation (MUST use parent venv)
 
@@ -966,25 +979,28 @@ source /home/team-a/.venv/bin/activate
 # Smoke test the teacher model first (~100s)
 python synthetic_data_gen/test_teacher.py
 
-# Generate self-correction examples (error recovery)
-python synthetic_data_gen/generate_synthetic_multiturn.py \
-    --num-examples 200 \
-    --tools-per-example 4 \
-    --processed-data data/train/processed/train_with_toolmind_10k.jsonl \
-    --output data/train/raw/synthetic_multiturn.jsonl \
-    --model /home/team-a/Desktop/qwen2.5-72b-instruct-awq \
-    --gpu-memory-utilization 0.85 \
-    --seed 42
+# Validate small first (judge on, eager startup), ONE mode per run:
+for M in clarify stop_loop abstain; do
+  python synthetic_data_gen/generate_synthetic_multiturn.py \
+    --mode $M --num-examples 100 --enforce-eager --judge \
+    --dump-rejects runtime/mt_${M}_rejects.jsonl
+done
 
-# Generate refusal/no-call examples
+# Scale (drop --enforce-eager; pad --num-examples for the per-mode yield):
+python synthetic_data_gen/generate_synthetic_multiturn.py --mode clarify   --num-examples 4300 --judge
+python synthetic_data_gen/generate_synthetic_multiturn.py --mode stop_loop  --num-examples 4100 --judge
+python synthetic_data_gen/generate_synthetic_multiturn.py --mode abstain    --num-examples 3000 --judge
+
+# Refusal/no-call examples (separate generator, unchanged)
 python synthetic_data_gen/generate_synthetic_negatives_72b.py \
-    --num-examples 100 \
-    --tools-per-example 3 \
-    --processed-data data/train/processed/train_with_toolmind_10k.jsonl \
+    --num-examples 100 --tools-per-example 3 \
     --output data/train/raw/synthetic_negatives.jsonl \
-    --model /home/team-a/Desktop/qwen2.5-72b-instruct-awq \
-    --seed 42
+    --model /home/team-a/Desktop/qwen2.5-72b-instruct-awq --seed 42
 ```
+
+> Speed note: `--judge` ~doubles per-mode time and structured decoding adds per-token
+> overhead; for a faster bulk run, judge a ~200-row sample and omit `--judge` from the
+> scale run. Keep `--enforce-eager` for unattended runs (dropping it is untested on this box).
 
 ### Blending Synthetic Data into the Training File
 
@@ -992,11 +1008,17 @@ python synthetic_data_gen/generate_synthetic_negatives_72b.py \
 # Switch back to project venv
 source .venv/bin/activate
 
+# ⚠️ build_synthetic_blend.py preprocesses EVERY *.jsonl in --raw-dir; data/train/raw
+# also holds _test_*.jsonl / negatives. Isolate the files you want first.
+mkdir -p data/train/raw/mt_exp4
+cp data/train/raw/synthetic_multiturn_*.jsonl data/train/raw/mt_exp4/
+
 python scripts/build_synthetic_blend.py \
-    --base    data/train/processed/train_with_toolmind_10k.jsonl \
-    --raw-dir data/train/raw \
-    --output  data/train/processed/train_with_synthetic_v1.jsonl \
+    --base    data/train/processed/train_with_toolmind_10k_perfectly_filtered.jsonl \
+    --raw-dir data/train/raw/mt_exp4 \
+    --output  data/train/processed/train_with_synthetic_exp5_50k.jsonl \
     --seed 42
+# (the resulting MODEL is exp5; your in-flight chained command names the output exp4_50k — rename for clarity)
 ```
 
 Then update `configs/train_toolmind.yaml`:
@@ -1288,6 +1310,70 @@ python scripts/compare_runs.py \
 
 ---
 
+## 16. Future Directions / Roadmap
+
+Ordered by current priority. The through-line: close the **multi-turn / agentic** gap
+(single-turn AST is already ~95%; BFCL multi-turn 16.6%, TauBench 1/115).
+
+1. **exp5 — SFT on the failure-targeted synthetic blend.** Continue-train from the exp4/40k
+   merged base on `clarify + stop_loop` (abstain optional). Re-eval BFCL multi-turn **per-subset**
+   (`miss_param`, `miss_func`) with an AST regression guard. This is the immediate next model.
+2. **DPO (preference alignment).** Builder/trainer/configs exist and are smoke-validated; full run
+   blocked on per-step speed (~3–6 min/step → subsample ~3k pairs, cap `max_length`). **Rebuild pairs
+   from the exp5 merged checkpoint** (DPO sharpens the *current* policy's real mistakes) and **add a
+   `narrate_instead_of_act` corruption strategy** — current pairs are arg/tool corruption only, which
+   the model already discriminates well (large logp margin → low headroom). Pre-flight with a
+   preference-accuracy probe (no training) + a ≤300-step run gated on MT↑ AND single-turn AST not↓.
+3. **GRPO (spike, then compare vs DPO).** Reward *actual rollout success* (did it complete the
+   BFCL/TauBench task) rather than contrastive prose — better matched to "narrate-instead-of-act"
+   and stateful multi-turn. Unbuilt; spike after DPO. Decide final recipe: SFT-only vs SFT→DPO vs SFT→GRPO.
+4. **Better quantisation.** (a) *Training (exp4 territory)*: finish the FP8/Transformer-Engine
+   benchmark (bf16 vs FP8 `samples/s`), validate DoRA+FP8. **MXFP8 was already tried in exp4 and
+   stalled at the first step** on the GB10 — revisit only with custom TE kernels or if a newer
+   TE/vLLM build fixes Blackwell MXFP8; do not assume it's a quick win. (b) *Serving*: compare AWQ vs
+   GPTQ vs (if it ever works) MXFP8 vs bf16 for our model — tok/s + accuracy delta on BFCL.
+5. **Smaller-model benchmarking.** Same data/recipe on smaller bases (Qwen3-4B/1.7B, Llama-3.2-3B) →
+   accuracy-vs-size curve; find the smallest model that holds tool-calling quality (cost/deploy story).
+6. **Tool-sampling bias toward stateful/multi-step APIs.** ToolMind tools are flatter than TauBench's
+   stateful tasks — likely limits transfer. Bias the sampler toward multi-step/stateful schemas if
+   exp5's TauBench lift is weak. (Known limitation.)
+7. **Hardgen / active loop.** Mine exp5's own failures → target the teacher at those categories;
+   harder cases (nested JSON, multi-tool, ambiguous args, long context); dedup + difficulty filtering.
+8. **Hygiene.** Commit the synthetic generator (reverted twice from the working tree); end-to-end
+   repro script (gen → blend → train → eval as one command).
+
+---
+
+## 17. Demo — Live Tool-Calling (`demo/`)
+
+A scoped, **recorded** demo for the mid-term presentation. Plays to the model's strength
+(single/parallel tool calls, BFCL 92–96%) and avoids long agent loops (its weak regime, MT 16.6%).
+
+**Files (`demo/`):**
+- `serve_demo.sh` — serves `outputs/merged_toolmind_exp3_final` via vLLM with the proven
+  `--enable-auto-tool-choice --tool-call-parser hermes` flags (same as `taubench_runner.py`).
+- `tools.py` — 6 tools as OpenAI schemas + `dispatch()`. **Hybrid, no API key required:**
+  `get_weather` (Open-Meteo) and `convert_currency` (frankfurter.app) are **real & keyless**;
+  `create_file` writes a real local file; `web_search`/`send_email`/`get_calendar` are deterministic
+  stubs. Every tool has a network-failure fallback → the demo can't break live.
+- `app.py` — Gradio chat (uses the `openai` client → local server) that runs the tool loop and
+  **renders each tool call visibly** (🔧 lines); handles parallel calls; single-shot. Needs `gradio`.
+- `demo_script.md` — 5 curated prompts (hero shot = 3-city parallel weather), talking points,
+  base-vs-final clip, recording checklist.
+
+**Run (needs GPU free — busy during exp5 gen):**
+```bash
+.venv/bin/pip install gradio            # one-time
+./demo/serve_demo.sh                    # exp3 on :8765
+.venv/bin/python demo/app.py            # UI on :7860
+```
+
+**Optional upgrade:** real `web_search` via a Tavily key (`TAVILY_API_KEY`, with stub fallback) — the
+one key worth adding. Keep email/calendar stubbed (live-send / OAuth risk). Greedy decoding (temp 0)
+keeps it deterministic/rehearsable. Verify with the steps in `demo/demo_script.md`, then **record**.
+
+---
+
 ## Appendix: Tensor Contract Quick Reference
 
 When modifying `fa4_patch.py` or adding new attention backends, this is the tensor layout convention:
@@ -1308,4 +1394,4 @@ When modifying `fa4_patch.py` or adding new attention backends, this is the tens
 
 *Document synthesized from: `src/toolcall_lm/utils/fa4_patch.py`, `src/toolcall_lm/training/trainer.py`, `src/toolcall_lm/training/tokenizer_setup.py`, `scripts/merge_adapter.py`, `configs/train_toolmind.yaml`, `configs/base.yaml`, `docs/ARCHITECTURE.md`, `docs/DATA_FORMAT.md`, `docs/DATASET_BLENDING.md`, `docs/ARCHITECTURAL_UPGRADES.md`, `docs/EXPERIMENT_RESULTS.md`, `docs/EXPERIMENTS.md`, `docs/MASKING.md`, `docs/SYNTHETIC_DATA.md`, `docs/dpo_guide.md`, `docs/ROADMAP-tool-caller-strategy.md`, `docs/TRAINING_RELIABILITY.md`, `docs/FAILURE_TAXONOMY.md`, `docs/weekly_summary_may28_jun5.md`, and git commit history.*
 
-*Last updated: 2026-06-09*
+*Last updated: 2026-06-11*
