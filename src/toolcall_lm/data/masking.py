@@ -4,11 +4,13 @@ Primary method: `apply_chat_template(return_assistant_tokens_mask=True)` using
 the {% generation %} / {% endgeneration %} markers in TRL's Qwen3 training
 template. Requires transformers >= 4.46.
 
-Fallback method: prefix-diff (boundary masking). For each assistant turn,
-tokenize the prefix up to that turn with add_generation_prompt=True, then
-tokenize through the end of that turn. The difference gives the assistant
-tokens. This method agrees with the generation markers within 1-2 tokens at
-<|im_start|>assistant headers; generation markers win when both are available.
+Fallback method: token-sequence search. Scans the flat full_ids sequence for
+<|im_start|>assistant\n headers; each trainable span runs from after the header
+to the next non-assistant turn header (user / tool / system), or to the end of
+the sequence. This avoids the prefix-diff overcounting bug on Qwen3: calling
+apply_chat_template on a prefix ending with an assistant tool_calls message
+appends 4 continuation tokens (<|im_start|>user\n<tool_response>), causing the
+prefix-diff end position to overshoot by 4 tokens per non-final turn.
 
 Truncation: `truncate_to_max_length` performs turn-aware truncation — it drops
 whole turns (oldest first, retrieval text first) rather than slicing mid-token.
@@ -142,15 +144,19 @@ def build_boundary_assistant_mask(
     tools: list[dict] | None = None,
     chat_template: str | None = None,
 ) -> list[int]:
-    """Return a 0/1 per-token mask using the prefix-diff (boundary) method.
+    """Return a 0/1 per-token mask using a token-sequence search in full_ids.
 
-    For each assistant turn i:
-    1. Tokenize messages[:i] with add_generation_prompt=True  -> prefix_ids
-    2. Tokenize messages[:i+1] with add_generation_prompt=False -> end_ids
-    3. Mark positions [len(prefix_ids) : len(end_ids)] as 1.
+    Scans full_ids for <|im_start|>assistant\\n header sequences and marks
+    every token from after the header up to (but not including) the next
+    non-assistant turn header (<|im_start|>user\\n, <|im_start|>tool\\n, or
+    <|im_start|>system\\n) as trainable.
 
-    The add_generation_prompt=True boundary means <|im_start|>assistant\\n is
-    NOT counted as trainable — only the assistant's content and <|im_end|> are.
+    This replaces the earlier prefix-diff approach, which overcounted by 4
+    tokens on every non-final assistant turn that contained tool_calls. The
+    Qwen3 template appends four "continuation-prompt" tokens
+    (<|im_start|>user\\n<tool_response>) when apply_chat_template is called on
+    a prefix ending with an assistant tool-call message; the token-search
+    approach works directly in full_ids and is unaffected by this.
     """
     result = _tokenize_with_boundary_mask(
         messages, tokenizer, tools=tools, chat_template=chat_template
@@ -383,7 +389,19 @@ def _tokenize_with_boundary_mask(
     tools: list[dict] | None = None,
     chat_template: str | None = None,
 ) -> dict[str, list[int]]:
-    """Tokenize and build an assistant mask via prefix-diff."""
+    """Tokenize and build an assistant mask via token-sequence search.
+
+    Scans the flat full_ids token sequence for <|im_start|>assistant\\n headers.
+    Each matching span runs from after the header to just before the next
+    non-assistant turn header (user / tool / system), or to the end of the
+    sequence for the final assistant turn.
+
+    This avoids the partial-tokenization alignment issue in the prior
+    prefix-diff approach: Qwen3's apply_chat_template appends 4 "continuation"
+    tokens (<|im_start|>user\\n<tool_response>) when the last message is an
+    assistant with tool_calls, causing end_len to overshoot by 4 positions on
+    every non-final tool-calling turn.
+    """
     base_kwargs: dict[str, Any] = {
         "tokenize": True,
         "add_generation_prompt": False,
@@ -397,32 +415,35 @@ def _tokenize_with_boundary_mask(
     n = len(full_ids)
     mask = [0] * n
 
-    for i, msg in enumerate(messages):
-        if msg.get("role") != "assistant":
-            continue
+    resp_header: list[int] = tokenizer.encode(
+        "<|im_start|>assistant\n", add_special_tokens=False
+    )
+    end_headers: list[list[int]] = [
+        tokenizer.encode("<|im_start|>user\n", add_special_tokens=False),
+        tokenizer.encode("<|im_start|>tool\n", add_special_tokens=False),
+        tokenizer.encode("<|im_start|>system\n", add_special_tokens=False),
+    ]
 
-        prefix_kwargs = dict(base_kwargs)
-        prefix_kwargs["add_generation_prompt"] = True
-        prefix_ids: list[int] = tokenizer.apply_chat_template(
-            messages[:i], **prefix_kwargs
-        )
-        prefix_len = len(prefix_ids)
+    def _find_all(haystack: list[int], needle: list[int]) -> list[int]:
+        k = len(needle)
+        if k == 0:
+            return []
+        positions = []
+        for i in range(len(haystack) - k + 1):
+            if haystack[i : i + k] == needle:
+                positions.append(i)
+        return positions
 
-        end_ids: list[int] = tokenizer.apply_chat_template(
-            messages[: i + 1], **base_kwargs
-        )
-        end_len = len(end_ids)
+    resp_starts = _find_all(full_ids, resp_header)
+    end_starts: list[int] = []
+    for h in end_headers:
+        end_starts.extend(_find_all(full_ids, h))
+    end_starts.sort()
 
-        if prefix_len > end_len:
-            log.warning(
-                "boundary mask: prefix_len=%d > end_len=%d for message[%d]; skipping",
-                prefix_len,
-                end_len,
-                i,
-            )
-            continue
-
-        for j in range(prefix_len, min(end_len, n)):
+    for rs in resp_starts:
+        span_start = rs + len(resp_header)
+        next_end = next((p for p in end_starts if p > rs), n)
+        for j in range(span_start, next_end):
             mask[j] = 1
 
     return {

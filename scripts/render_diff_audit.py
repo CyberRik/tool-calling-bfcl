@@ -126,7 +126,14 @@ def mask_unsloth_pipeline(messages: list[dict], tokenizer, tools: list | None) -
 
 
 def _boundary_diff_fallback(messages, tokenizer, tools):
-    """Inline boundary-diff when toolcall_lm.data.masking is not importable."""
+    """Inline token-search masking, mirrors masking.py _tokenize_with_boundary_mask.
+
+    The prior prefix-diff approach overcounted by 4 tokens on every non-final
+    assistant turn with tool_calls: Qwen3's apply_chat_template appends
+    <|im_start|>user\\n<tool_response> (4 tokens) when the last message is an
+    assistant with tool_calls, causing end_len to overshoot. This version scans
+    full_ids directly and is unaffected by that template behaviour.
+    """
     base_kwargs: dict = {"tokenize": True, "add_generation_prompt": False}
     if tools:
         base_kwargs["tools"] = tools
@@ -135,14 +142,33 @@ def _boundary_diff_fallback(messages, tokenizer, tools):
     n = len(full_ids)
     mask = [0] * n
 
-    for i, msg in enumerate(messages):
-        if msg.get("role") != "assistant":
-            continue
-        prefix_kwargs = dict(base_kwargs)
-        prefix_kwargs["add_generation_prompt"] = True
-        prefix_ids: list[int] = tokenizer.apply_chat_template(messages[:i], **prefix_kwargs)
-        end_ids: list[int] = tokenizer.apply_chat_template(messages[: i + 1], **base_kwargs)
-        for j in range(len(prefix_ids), min(len(end_ids), n)):
+    resp_header = tokenizer.encode("<|im_start|>assistant\n", add_special_tokens=False)
+    end_headers = [
+        tokenizer.encode("<|im_start|>user\n", add_special_tokens=False),
+        tokenizer.encode("<|im_start|>tool\n", add_special_tokens=False),
+        tokenizer.encode("<|im_start|>system\n", add_special_tokens=False),
+    ]
+
+    def _find_all(haystack, needle):
+        k = len(needle)
+        if k == 0:
+            return []
+        out = []
+        for i in range(len(haystack) - k + 1):
+            if haystack[i : i + k] == needle:
+                out.append(i)
+        return out
+
+    resp_starts = _find_all(full_ids, resp_header)
+    end_starts: list[int] = []
+    for h in end_headers:
+        end_starts.extend(_find_all(full_ids, h))
+    end_starts.sort()
+
+    for rs in resp_starts:
+        span_start = rs + len(resp_header)
+        next_end = next((p for p in end_starts if p > rs), n)
+        for j in range(span_start, next_end):
             mask[j] = 1
 
     labels = [t if m else -100 for t, m in zip(full_ids, mask)]

@@ -10,7 +10,7 @@
 #     toolcall-unsloth-smoke \
 #     python3 scripts/smoke_test_unsloth.py
 
-ARG IMAGE=nvidia/cuda:12.4.1-devel-ubuntu22.04
+ARG IMAGE=nvidia/cuda:12.4.1-runtime-ubuntu22.04
 FROM ${IMAGE}
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -20,7 +20,8 @@ ENV LD_LIBRARY_PATH=$CUDA_HOME/lib64:$LD_LIBRARY_PATH
 
 RUN apt-get update && apt-get install -y \
     python3 python3-pip git \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && pip3 install --no-cache-dir --upgrade pip
 
 # PyTorch for CUDA 12.x (cu124 wheels are compatible with CUDA 12.8 runtime)
 RUN pip3 install --no-cache-dir \
@@ -37,6 +38,8 @@ RUN pip3 install --no-cache-dir --no-deps transformers==4.56.2 trl==0.22.2 && \
         "datasets>=2.20.0" \
         sentencepiece \
         protobuf \
-        hf_transfer
+        hf_transfer \
+        pillow \
+        rich
 
 WORKDIR /workspace
