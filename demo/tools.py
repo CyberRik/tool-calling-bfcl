@@ -169,10 +169,12 @@ def get_weather(location: str) -> str:
         )
         if fc and fc.get("current"):
             c = fc["current"]
-            desc = _WMO.get(int(c.get("weather_code", -1)), "clear")
-            name = r.get("name", location)
-            return (f"{name}: {round(c['temperature_2m'])}°C, {desc}, "
-                    f"wind {round(c['wind_speed_10m'])} km/h.")
+            temp, wind = c.get("temperature_2m"), c.get("wind_speed_10m")
+            if temp is not None and wind is not None:
+                desc = _WMO.get(int(c.get("weather_code", -1)), "clear")
+                name = r.get("name", location)
+                return f"{name}: {round(temp)}°C, {desc}, wind {round(wind)} km/h."
+    # fall through to canned fallback on missing fields / network failure
     return _WEATHER_FALLBACK.get(location.strip().lower(),
                                  f"{location}: 16°C, partly cloudy, wind 10 km/h.")
 

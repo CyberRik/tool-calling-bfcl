@@ -51,6 +51,7 @@ def _fmt_args(arguments) -> str:
 def respond(user_msg: str, display: list, convo: list):
     """Generator: drives one user turn, yielding the chat as tool calls resolve."""
     user_msg = (user_msg or "").strip()
+    display = list(display or [])   # Chatbot value can be None on first turn
     if not user_msg:
         yield display, convo, ""
         return
@@ -120,7 +121,7 @@ def build_ui() -> gr.Blocks:
     with gr.Blocks(title="ToolCallLM — Tool-Calling Demo", fill_height=True) as ui:
         gr.Markdown(f"## 🛠️ ToolCallLM live demo — `{MODEL}`\n"
                     "Ask in natural language; watch the model call real tools.")
-        chatbot = gr.Chatbot(type="messages", height=460, show_label=False)
+        chatbot = gr.Chatbot(value=[], type="messages", height=460, show_label=False)
         convo = gr.State([])
         with gr.Row():
             box = gr.Textbox(placeholder="Ask something that needs a tool…",
@@ -136,4 +137,9 @@ def build_ui() -> gr.Blocks:
 
 
 if __name__ == "__main__":
-    build_ui().launch(server_name="0.0.0.0", server_port=int(os.environ.get("UI_PORT", 7860)))
+    # Bind to localhost by default; set UI_HOST=0.0.0.0 only when you knowingly
+    # want it reachable from the network (the create_file tool writes files).
+    build_ui().launch(
+        server_name=os.environ.get("UI_HOST", "127.0.0.1"),
+        server_port=int(os.environ.get("UI_PORT", 7860)),
+    )
