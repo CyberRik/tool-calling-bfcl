@@ -1,5 +1,5 @@
 {
-  "input": "data/train/processed/train_with_synthetic_exp5_50k.jsonl",
+  "input": "data/train/processed/exp5_blend_50k.jsonl",
   "output": "data/train/processed/exp5_blend_8192safe.jsonl",
   "model": "Qwen/Qwen3-8B",
   "max_seq_length": 8192,

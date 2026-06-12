@@ -43,3 +43,4 @@ outputs/taubench/
 *.safetensors
 .claude
 
+runtime/status.json

@@ -148,8 +148,12 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
         )
         return {"text": text}
 
-    ds = Dataset.from_list(rows)
-    ds = ds.map(_render_text, remove_columns=ds.column_names)
+    # Render to plain text in Python BEFORE handing anything to Arrow. Building a
+    # Dataset directly from the raw rows makes `datasets` infer an Arrow schema
+    # over the heterogeneous nested JSON (tools/messages); that fails with
+    # "ArrowInvalid: cannot mix list and non-list" when a nested field is a list
+    # in some rows and a scalar/dict in others. A flat {"text": str} column is safe.
+    ds = Dataset.from_list([_render_text(r) for r in rows])
 
     val_fraction = float(cfg.data.get("val_fraction", 0.05))
     split_seed = int(cfg.data.get("split_seed", 1234))
@@ -187,8 +191,18 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
         if k in ("overfit_single_batch", "gradient_checkpointing"):
             continue  # GC handled by Unsloth ("unsloth" mode); don't double-enable
         if k == "group_by_length":
-            if v and "train_sampling_strategy" not in sft_kwargs:
-                sft_kwargs["train_sampling_strategy"] = "group_by_length"
+            # Newer TRL exposes train_sampling_strategy="group_by_length"; the
+            # pinned TRL 0.22.2 does not — there it's the inherited
+            # TrainingArguments.group_by_length bool. Pick whichever this
+            # version actually accepts.
+            if v:
+                if "train_sampling_strategy" in valid_sft:
+                    sft_kwargs.setdefault("train_sampling_strategy", "group_by_length")
+                elif "group_by_length" in valid_sft:
+                    sft_kwargs["group_by_length"] = True
+                else:
+                    log.debug("Neither train_sampling_strategy nor group_by_length "
+                              "is a valid SFTConfig param; skipping length grouping.")
             continue
         if k in valid_sft:
             sft_kwargs[k] = list(v) if (k == "report_to" and isinstance(v, list)) else v
