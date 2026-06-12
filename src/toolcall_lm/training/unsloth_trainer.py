@@ -87,6 +87,15 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
         dtype=None,                # auto -> bf16 on Blackwell
         load_in_4bit=True,
         full_finetuning=False,
+        # Force the entire model onto GPU 0. Without this, Unsloth passes
+        # device_map="auto" down to AutoModelForCausalLM.from_pretrained,
+        # which calls infer_auto_device_map and may assign some modules to CPU
+        # (common on GB10 where the CUDA context overhead causes a conservative
+        # free-memory estimate). BNB NF4 quantizer then hard-fails with
+        # "Some modules are dispatched on the CPU or the disk" even when 100+
+        # GB of VRAM are available. Pinning to {"": 0} bypasses auto-inference
+        # entirely and is the standard Unsloth single-GPU recommendation.
+        device_map={"": 0},
     )
     # Attention backend. SDPA was only needed on the FP8/TE path; here FA2
     # (flash-attn 2.8.2, built for sm_121 in the production image) is preferred
