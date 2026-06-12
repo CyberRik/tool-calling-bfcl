@@ -303,7 +303,13 @@ def _apply_chat_template(
     chat_template: str | None = None,
 ) -> list[int]:
     """Tokenize a messages list to a flat token-ID list (no label computation)."""
-    kwargs: dict[str, Any] = {"tokenize": True, "add_generation_prompt": False}
+    kwargs: dict[str, Any] = {
+        "tokenize": True,
+        "add_generation_prompt": False,
+        # transformers >= 5 returns a BatchEncoding dict by default, whose
+        # len() is the number of KEYS (2) — force the flat id list.
+        "return_dict": False,
+    }
     if tools:
         kwargs["tools"] = tools
     if chat_template is not None:
