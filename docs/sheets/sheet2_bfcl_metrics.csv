@@ -1,17 +1,17 @@
-Category,Baseline,EXP-1 xLAM,EXP-2 Early (pre-format-fix),EXP-2 Single-Turn Final,EXP-2 Multi-Turn Early (post-blend pre-fix),EXP-2 FC-Handler (partial 2-cat),EXP-2 blended_exp2_all (partial pre-fix),EXP-2 blended_1_all AUTHORITATIVE,EXP-3 ToolMind,Delta EXP1 vs Baseline,Delta EXP2-auth vs EXP1,Delta EXP2-auth vs Baseline
-simple_python,0.00%,93.75%,73.25%,96.75%,N/A,N/A,UNSCORED (format-broken),95.25%,UNKNOWN,+93.75 pp,+1.50 pp,+95.25 pp
-parallel,0.00%,85.00%,78.00%,95.00%,N/A,N/A,UNSCORED (format-broken),93.50%,UNKNOWN,+85.00 pp,+8.50 pp,+93.50 pp
-multiple,0.00%,91.00%,59.00%,94.00%,N/A,N/A,UNSCORED (format-broken),93.00%,UNKNOWN,+91.00 pp,+2.00 pp,+93.00 pp
-parallel_multiple,0.00%,81.50%,69.50%,92.50%,N/A,N/A,UNSCORED (format-broken),91.00%,UNKNOWN,+81.50 pp,+9.50 pp,+91.00 pp
-irrelevance,0.00%,85.83%,97.50%,58.33%,N/A,N/A,UNSCORED (format-broken),87.92%,UNKNOWN,+85.83 pp,+2.09 pp,+87.92 pp
-live_relevance,0.00%,93.75%,25.00%,100.00%,N/A,N/A,UNSCORED (format-broken),75.00%,UNKNOWN,+93.75 pp,-18.75 pp,+75.00 pp
-live_simple,0.00%,81.40%,51.94%,86.43%,N/A,N/A,UNSCORED (format-broken),81.01%,UNKNOWN,+81.40 pp,-0.39 pp,+81.01 pp
-live_multiple,0.00%,75.40%,25.45%,80.91%,N/A,N/A,UNSCORED (format-broken),76.35%,UNKNOWN,+75.40 pp,+0.95 pp,+76.35 pp
-multi_turn_base,34.00%,0.50%,N/A,N/A,0.50%,22.00%,UNSCORED (165/200 records XML),28.50%,UNKNOWN,-33.50 pp,+28.00 pp,-5.50 pp
-multi_turn_miss_func,38.00%,0.00%,N/A,N/A,2.00%,21.00%,NOT EVALUATED,17.50%,UNKNOWN,-38.00 pp,+17.50 pp,-20.50 pp
-multi_turn_miss_param,24.00%,0.00%,N/A,N/A,0.50%,N/A (not run),NOT EVALUATED,16.50%,UNKNOWN,-24.00 pp,+16.50 pp,-7.50 pp
-multi_turn_long_context,25.00%,0.50%,N/A,N/A,0.50%,N/A (not run),UNSCORED (19/200 records XML),15.50%,UNKNOWN,-24.50 pp,+15.00 pp,-9.50 pp
-Single-turn avg (8 cats),0.00%,85.95%,59.96% (format-broken),87.99%,N/A,N/A,UNSCORED,86.63%,UNKNOWN,+85.95 pp,+0.68 pp,+86.63 pp
-Multi-turn avg (4 cats),30.25%,0.25%,N/A,N/A,0.88% (pre-fix),21.50% (2-cat only),UNSCORED,19.50%,UNKNOWN,-30.00 pp,+19.25 pp,-10.75 pp
-Overall BFCL,7.20%,18.94%,13.97% (partial),3.23% (single+2mt partial),N/A,N/A,UNSCORED,25.48%,UNKNOWN,+11.74 pp,+6.54 pp,+18.28 pp
-Notes,Source: bfcl_metrics_baseline_new + long_context,Source: bfcl_metrics_fintuned_onlyXLAM + multiturn,Source: bfcl_metrics_blended_exp2 (early run with pre-format-fix template),Source: bfcl_metrics_blended_exp2_single (post-fix single-turn only),Source: bfcl_metrics_blended_exp2_multiturn (post-blend pre-fix multi-turn),Source: bfcl_metrics_blended_exp2_fc_handler (FC handler partial — base+miss_func only),"Source: bfcl_results_blended_exp2_all — partial run (165/200 base; 19/200 long_context); <tool_call> XML format; NO metrics directory computed; pre-format-fix; ABANDONED",Source: bfcl_metrics_blended_exp2_1_all AUTHORITATIVE — full 12-category eval post-format-fix,Pending BFCL eval,,,,
+Category,Baseline,EXP-1 xLAM,EXP-2 Early (pre-format-fix),EXP-2 Single-Turn Final,EXP-2 Multi-Turn Early (post-blend pre-fix),EXP-2 FC-Handler (partial 2-cat),EXP-2 blended_exp2_all (partial pre-fix),EXP-2 blended_1_all AUTHORITATIVE,EXP-3 ToolMind step600,EXP-3 ToolMind AUTHORITATIVE,Delta EXP1 vs Baseline,Delta EXP2-auth vs EXP1,Delta EXP2-auth vs Baseline,Delta EXP3-auth vs EXP2-auth,Delta EXP3-auth vs Baseline
+simple_python,95.25%,93.75%,73.25%,96.75%,N/A,N/A,UNSCORED (format-broken),95.25%,95.50%,96.75%,-1.50 pp,+1.50 pp,0.00 pp,+1.50 pp,+1.50 pp
+parallel,93.00%,85.00%,78.00%,95.00%,N/A,N/A,UNSCORED (format-broken),93.50%,93.50%,94.00%,-8.00 pp,+8.50 pp,+0.50 pp,+0.50 pp,+1.00 pp
+multiple,95.50%,91.00%,59.00%,94.00%,N/A,N/A,UNSCORED (format-broken),93.00%,93.50%,95.00%,-4.50 pp,+2.00 pp,-2.50 pp,+2.00 pp,-0.50 pp
+parallel_multiple,90.00%,81.50%,69.50%,92.50%,N/A,N/A,UNSCORED (format-broken),91.00%,91.00%,92.00%,-8.50 pp,+9.50 pp,+1.00 pp,+1.00 pp,+2.00 pp
+irrelevance,82.92%,85.83%,97.50%,58.33%,N/A,N/A,UNSCORED (format-broken),87.92%,89.58%,87.92%,+2.91 pp,+2.09 pp,+5.00 pp,0.00 pp,+5.00 pp
+live_relevance,87.50%,93.75%,25.00%,100.00%,N/A,N/A,UNSCORED (format-broken),75.00%,68.75%,68.75%,+6.25 pp,-18.75 pp,-12.50 pp,-6.25 pp,-18.75 pp
+live_simple,82.95%,81.40%,51.94%,86.43%,N/A,N/A,UNSCORED (format-broken),81.01%,79.07%,77.91%,-1.55 pp,-0.39 pp,-1.94 pp,-3.10 pp,-5.04 pp
+live_multiple,80.34%,75.40%,25.45%,80.91%,N/A,N/A,UNSCORED (format-broken),76.35%,74.26%,76.07%,-4.94 pp,+0.95 pp,-3.99 pp,-0.28 pp,-4.27 pp
+multi_turn_base,34.00%,0.50%,N/A,N/A,0.50%,22.00%,UNSCORED (165/200 records XML),28.50%,26.50%,28.00%,-33.50 pp,+28.00 pp,-5.50 pp,-0.50 pp,-6.00 pp
+multi_turn_miss_func,38.00%,0.00%,N/A,N/A,2.00%,21.00%,NOT EVALUATED,17.50%,17.00%,10.50%,-38.00 pp,+17.50 pp,-20.50 pp,-7.00 pp,-27.50 pp
+multi_turn_miss_param,24.00%,0.00%,N/A,N/A,0.50%,N/A (not run),NOT EVALUATED,16.50%,11.00%,14.50%,-24.00 pp,+16.50 pp,-7.50 pp,-2.00 pp,-9.50 pp
+multi_turn_long_context,25.00%,0.50%,N/A,N/A,0.50%,N/A (not run),UNSCORED (19/200 records XML),15.50%,14.00%,13.50%,-24.50 pp,+15.00 pp,-9.50 pp,-2.00 pp,-11.50 pp
+Single-turn avg (8 cats),88.43%,85.95%,59.96% (format-broken),87.99%,N/A,N/A,UNSCORED,86.63%,85.65%,86.05%,-2.48 pp,+0.68 pp,-1.80 pp,-0.58 pp,-2.38 pp
+Multi-turn avg (4 cats),30.25%,0.25%,N/A,N/A,0.88% (pre-fix),21.50% (2-cat only),UNSCORED,19.50%,17.13%,16.63%,-30.00 pp,+19.25 pp,-10.75 pp,-2.87 pp,-13.62 pp
+Overall BFCL,69.04% (12-cat avg),18.94%,13.97% (partial),3.23% (single+2mt partial),N/A,N/A,UNSCORED,25.48%,62.81% (12-cat avg),62.90% (12-cat avg),-50.10 pp,+6.54 pp,-43.56 pp,N/A (incomparable formulas),-6.14 pp
+Notes,Source: bfcl_metrics_baseline_new (Qwen3-8B-FC; 8 non-MT cats measured; MT values carried from prior run; 12-cat avg = 69.04%),Source: bfcl_metrics_fintuned_onlyXLAM + multiturn,Source: bfcl_metrics_blended_exp2 (early run with pre-format-fix template),Source: bfcl_metrics_blended_exp2_single (post-fix single-turn only),Source: bfcl_metrics_blended_exp2_multiturn (post-blend pre-fix multi-turn),Source: bfcl_metrics_blended_exp2_fc_handler (FC handler partial — base+miss_func only),"Source: bfcl_results_blended_exp2_all — partial run (165/200 base; 19/200 long_context); <tool_call> XML format; NO metrics directory computed; pre-format-fix; ABANDONED",Source: bfcl_metrics_blended_exp2_1_all AUTHORITATIVE — full 12-category eval post-format-fix,Source: bfcl_metrics_toolmind_exp3_step600 — checkpoint at step 600 (partial run),Source: bfcl_metrics_toolmind_exp3_full — full training run AUTHORITATIVE (failure: 46 no_tool_call / 36 invalid_json / 35 format_drift),,,,,,
