@@ -187,6 +187,10 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
     else:
         train_ds, val_ds = ds, ds.select(range(0))
 
+    # ---- W&B auth pre-flight (must run before SFTConfig so wandb.init never
+    #      sees a missing key and tries to prompt interactively) ----
+    _ensure_wandb_auth(log)
+
     # ---- SFTConfig (dynamic injection of valid cfg.train keys) ----
     max_steps = int(cfg.train.get("max_steps", -1))
     if overfit and max_steps <= 0:
@@ -281,6 +285,65 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
 # --------------------------------------------------------------------------- #
 # Helpers (self-contained; mirror trainer.py so this path survives its removal)
 # --------------------------------------------------------------------------- #
+
+def _ensure_wandb_auth(log) -> bool:
+    """Ensure W&B can initialise without prompting for a key interactively.
+
+    When training is launched via nohup / Docker without a tty, W&B crashes
+    with UsageError: "No API key configured. Use `wandb login` to log in."
+    because it cannot open an interactive prompt.
+
+    Resolution order:
+      1. WANDB_API_KEY already in env  → nothing to do.
+      2. Key found in ~/.netrc         → copy into WANDB_API_KEY.
+      3. Key found in ~/.config/wandb/settings (plain text, written by some
+         versions of `wandb login`)   → copy into WANDB_API_KEY.
+      4. No key anywhere              → set WANDB_MODE=disabled so training
+                                        continues without W&B rather than crashing.
+
+    Returns True if W&B auth is available, False if it was disabled.
+    """
+    import netrc as _netrc
+    import os
+
+    if os.environ.get("WANDB_API_KEY"):
+        log.info("W&B: WANDB_API_KEY already set in environment.")
+        return True
+
+    # ~/.netrc is written by `wandb login` on interactive terminals.
+    for host in ("api.wandb.ai", "wandb.ai"):
+        try:
+            auth = _netrc.netrc().authenticators(host)
+            if auth and auth[2]:
+                os.environ["WANDB_API_KEY"] = auth[2]
+                log.info("W&B: API key loaded from ~/.netrc (host=%s).", host)
+                return True
+        except Exception:
+            pass
+
+    # Some wandb versions write a plain settings file.
+    settings_path = Path.home() / ".config" / "wandb" / "settings"
+    if settings_path.exists():
+        try:
+            for line in settings_path.read_text(encoding="utf-8").splitlines():
+                if line.startswith("api_key") and "=" in line:
+                    key = line.split("=", 1)[1].strip().strip('"').strip("'")
+                    if key:
+                        os.environ["WANDB_API_KEY"] = key
+                        log.info("W&B: API key loaded from %s.", settings_path)
+                        return True
+        except Exception:
+            pass
+
+    log.warning(
+        "W&B: no API key found in env, ~/.netrc, or ~/.config/wandb/settings. "
+        "Setting WANDB_MODE=disabled so training continues without W&B. "
+        "To enable W&B: run `wandb login` on the host before launching, or "
+        "pass WANDB_API_KEY=<key> in the environment."
+    )
+    os.environ["WANDB_MODE"] = "disabled"
+    return False
+
 
 def _load_rows(path: Path) -> list[dict]:
     rows: list[dict] = []
