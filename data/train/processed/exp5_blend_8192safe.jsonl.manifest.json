@@ -1,0 +1,18 @@
+{
+  "input": "data/train/processed/train_with_synthetic_exp5_50k.jsonl",
+  "output": "data/train/processed/exp5_blend_8192safe.jsonl",
+  "model": "Qwen/Qwen3-8B",
+  "max_seq_length": 8192,
+  "rows_in": 50893,
+  "rows_written": 50875,
+  "kept_untouched": 48529,
+  "turn_truncated": 2346,
+  "dropped_cannot_fit": 18,
+  "retention_pct": 99.965,
+  "truncated_by_source": {
+    "untagged": 2346
+  },
+  "dropped_by_source": {
+    "untagged": 18
+  }
+}

@@ -54,6 +54,9 @@ def _render_len(messages: list[dict], tokenizer, tools) -> int:
             tokenize=True,
             add_generation_prompt=False,
             enable_thinking=False,
+            # transformers >= 5 returns a BatchEncoding dict by default, whose
+            # len() is the number of KEYS (2) — force the flat id list.
+            return_dict=False,
         )
     )
 
