@@ -33,6 +33,8 @@ outputs/bfcl_results_*/
 
 # Demo artifacts + stray logs (prevent re-accumulation)
 demo/output/
+demo/credentials.json
+demo/token.json
 runtime/*.lo
 outputs/taubench/
 

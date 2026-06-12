@@ -3,7 +3,7 @@
 > Living scratchpad for in-flight ideas. Status legend:
 > `[ ]` todo · `[~]` in progress · `[x]` done · `[?]` needs decision/spike
 
-_Last updated: 2026-06-11_
+_Last updated: 2026-06-12_
 
 ---
 
@@ -101,18 +101,26 @@ _Last updated: 2026-06-11_
 > Demo MUST play to strengths and be **recorded** (never live-bet an 8B model in an agent loop).
 > Serving needs the GPU free (busy with gen until ~done) — same window as eval.
 
-- [~] **A. (RECOMMENDED) Custom scoped tool-calling demo, recorded — CODE BUILT.** In `demo/`:
-      `tools.py` (6 tools), `app.py` (Gradio chat + tool loop, renders 🔧 calls), `serve_demo.sh`
-      (proven vllm/hermes flags), `demo_script.md` (5 prompts + talking points + base-vs-final).
-      Tools (hybrid, **no API key needed**): `get_weather` (Open-Meteo) + `convert_currency`
-      (frankfurter) are **real & keyless — verified live**; `create_file` writes a real file;
-      `web_search`/`send_email`/`get_calendar` are deterministic stubs. All have network-failure
-      fallbacks → can't fail on stage. Verified offline (schemas, dispatch, robustness).
-  - [x] **Remaining (needs GPU free):** `pip install gradio` into `.venv` → `./demo/serve_demo.sh`
-        → `python demo/app.py` → dry-run 5 prompts (hero shot #2 = 3 parallel weather calls) → record.
-  - [ ] **Optional upgrade:** real `web_search` via a **Tavily** key (``, with stub
-        fallback) — the one key worth adding. Keep email/calendar stubbed (live-send/OAuth risk).
-        Could also add keyless Wikipedia/time tools for variety.
+- [~] **A. (RECOMMENDED) Custom scoped tool-calling demo, recorded — CODE BUILT + UPGRADED.** In `demo/`:
+      `tools.py` (**now 10 tools**), `app.py` (Gradio chat), `gcal.py` (new), `serve_demo.sh`
+      (proven vllm/hermes flags), `demo_script.md` (prompts + talking points + base-vs-final).
+      - **Chatbot UX redesign (2026-06-12):** `app.py` no longer renders raw 🔧/↳ bubbles — it answers
+        in **natural language** and tucks each turn's tool calls into one collapsible "🛠️ N tool call(s)"
+        panel below the reply. Added an `ast`-based **XLAM fallback** (`_parse_xlam`) so `[func(args)]`
+        output the hermes parser misses still executes (the real blocker that made tools silently not fire).
+      - **Real `web_search`:** now hits **Tavily** when `TAVILY_API_KEY` is in `.env` (canned fallback) —
+        verified live.
+      - **Otsuka sales tools (new):** `search_products`, `get_product_info`, `create_quote`
+        (discount + 10% tax off a 12-SKU generic IT catalog), `schedule_meeting` (**real Google Calendar**
+        via `gcal.py`; `(simulated)` fallback if creds/token/network fail). System prompt injects today's
+        date for relative-date resolution. **All verified offline** (smoke test passes; quote math correct).
+  - [x] Deps installed into `.venv`; `requirements.txt` + `.gitignore` (creds/token) + `demo_script.md`
+        updated with GCP OAuth setup. Quote/search/product/meeting tools smoke-tested standalone.
+  - [ ] **Still needs GPU free / end-to-end:** `./demo/serve_demo.sh` → `python demo/app.py` → run the
+        chained sales hero prompt (`search_products → create_quote → schedule_meeting`) against the live
+        model; confirm XLAM path + natural-language answers + concrete dates → record.
+  - [ ] **One-time user action:** Google Cloud OAuth setup (enable Calendar API, Desktop client →
+        `demo/credentials.json`, pre-warm `token.json`) before any real-calendar recording.
 - [ ] **B. (only if insisted) Real agent harness** (opencode/Cline) — constrain to **1–2 step**
       rehearsed tasks ("create a file with this text", "read & summarize this file"), never multi-step
       refactors. Test it actually drives our served model first. High risk: exact regime where the

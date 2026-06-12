@@ -1352,25 +1352,38 @@ A scoped, **recorded** demo for the mid-term presentation. Plays to the model's 
 **Files (`demo/`):**
 - `serve_demo.sh` — serves `outputs/merged_toolmind_exp3_final` via vLLM with the proven
   `--enable-auto-tool-choice --tool-call-parser hermes` flags (same as `taubench_runner.py`).
-- `tools.py` — 6 tools as OpenAI schemas + `dispatch()`. **Hybrid, no API key required:**
-  `get_weather` (Open-Meteo) and `convert_currency` (frankfurter.app) are **real & keyless**;
-  `create_file` writes a real local file; `web_search`/`send_email`/`get_calendar` are deterministic
-  stubs. Every tool has a network-failure fallback → the demo can't break live.
-- `app.py` — Gradio chat (uses the `openai` client → local server) that runs the tool loop and
-  **renders each tool call visibly** (🔧 lines); handles parallel calls; single-shot. Needs `gradio`.
-- `demo_script.md` — 5 curated prompts (hero shot = 3-city parallel weather), talking points,
-  base-vs-final clip, recording checklist.
+- `tools.py` — **10 tools** as OpenAI schemas + `dispatch()`. **Real where it counts, with a
+  network-failure fallback on every tool → the demo can't break live:**
+  - *Generic:* `get_weather` (Open-Meteo, real/keyless), `convert_currency` (frankfurter.app,
+    real/keyless), `web_search` (**real via Tavily** when `TAVILY_API_KEY` is in `.env`, else canned),
+    `create_file` (real local file), `send_email`/`get_calendar` (deterministic stubs).
+  - *Otsuka sales set (new):* `search_products`, `get_product_info`, `create_quote` (line items +
+    discount + 10% tax, off a 12-SKU generic IT `_CATALOG`), and `schedule_meeting` (**real Google
+    Calendar** via `gcal.py`, falls back to a `(simulated)` confirmation if creds/token/network fail).
+- `gcal.py` (new) — isolated Google Calendar OAuth + `events().insert`; returns `(ok, message)` and
+  never raises into `tools.py` (lazy-imported). Needs `demo/credentials.json` (Desktop OAuth client)
+  → first call writes `demo/token.json` (both git-ignored).
+- `app.py` — Gradio chat (`openai` client → local server). **Now behaves like a normal chatbot:**
+  natural-language answers, with each turn's tool calls tucked into one collapsible
+  "🛠️ N tool call(s)" panel below the reply (Gradio `metadata` accordion). Includes an `ast`-based
+  **XLAM fallback** (`_parse_xlam`) that parses `[func(args)]` output the hermes parser misses, so
+  tools still execute even when the model emits XLAM format. System prompt injects today's date so
+  relative dates ("next Saturday") resolve to concrete `YYYY-MM-DD`. Needs `gradio`.
+- `demo_script.md` — curated prompts (weather hero shot + chained sales hero shot:
+  `search_products → create_quote → schedule_meeting`), real-tool key setup, talking points, checklist.
 
 **Run (needs GPU free — busy during exp5 gen):**
 ```bash
-.venv/bin/pip install gradio            # one-time
+.venv/bin/pip install gradio google-api-python-client google-auth-httplib2 google-auth-oauthlib  # one-time
 ./demo/serve_demo.sh                    # exp3 on :8765
 .venv/bin/python demo/app.py            # UI on :7860
 ```
 
-**Optional upgrade:** real `web_search` via a Tavily key (`TAVILY_API_KEY`, with stub fallback) — the
-one key worth adding. Keep email/calendar stubbed (live-send / OAuth risk). Greedy decoding (temp 0)
-keeps it deterministic/rehearsable. Verify with the steps in `demo/demo_script.md`, then **record**.
+**Real-tool keys:** `TAVILY_API_KEY` in `.env` (web_search) and a Google OAuth client at
+`demo/credentials.json` + pre-warmed `token.json` (calendar) — full setup in `demo/demo_script.md`.
+Both degrade gracefully to canned/simulated output if absent. Greedy decoding (temp 0) keeps it
+rehearsable. **Still unverified end-to-end against the live model** (server was down) — confirm the
+chained sales prompt once the GPU is free, then **record**.
 
 ---
 

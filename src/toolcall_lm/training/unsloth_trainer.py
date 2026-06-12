@@ -119,7 +119,15 @@ def run_training(cfg: DotDict, resume: str = "auto") -> Path:
         lora_dropout=float(lora.get("dropout", 0.05)),
         bias=lora.get("bias", "none"),
         target_modules=list(lora.get("target_modules", DEFAULT_TARGET_MODULES)),
-        use_gradient_checkpointing="unsloth",   # activation savings -> seq 16384 safe
+        # GC mode. "unsloth" = Unsloth's gradient-OFFLOAD checkpointing: saves VRAM
+        # but pays a large H2D/D2H tax — measured ~11 min/step here. On this GB10
+        # (119.6 GB; batch4@8192 ≈ 20 GB per the config) we have ~100 GB headroom,
+        # so standard checkpointing (True) avoids the offload and is far faster.
+        # Override with train.gradient_checkpointing: "unsloth" | true | false.
+        use_gradient_checkpointing=(
+            _gc if isinstance(_gc := cfg.train.get("gradient_checkpointing", True), str)
+            else bool(_gc)
+        ),
         random_state=int(cfg.seed),
         use_rslora=bool(lora.get("use_rslora", False)),
     )

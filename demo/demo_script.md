@@ -6,8 +6,9 @@ parallel tool calls (BFCL 92–96%)** — and avoids long agent loops (its weak 
 
 ## One-time setup (needs GPU free — after exp5 gen finishes)
 ```bash
-# 1. install the UI dep into the vLLM venv (one-time)
-/home/team-a/Desktop/ToolCallLM_finetune/.venv/bin/pip install gradio
+# 1. install the UI + real-tool deps into the vLLM venv (one-time)
+/home/team-a/Desktop/ToolCallLM_finetune/.venv/bin/pip install \
+    gradio google-api-python-client google-auth-httplib2 google-auth-oauthlib
 
 # 2. serve the model (terminal A) — waits for GPU
 ./demo/serve_demo.sh                      # exp3 on http://127.0.0.1:8765
@@ -21,6 +22,23 @@ Sanity check before recording:
 curl -s localhost:8765/v1/models | python3 -m json.tool   # should list "exp3"
 ```
 
+### Real-tool keys (one-time)
+- **Web search (Tavily):** put `TAVILY_API_KEY=...` in the repo-root `.env`
+  (already loaded by `demo/tools.py`). Without it, `web_search` falls back to canned results.
+- **Calendar (Google):** `schedule_meeting` books a real event via the Google Calendar API.
+  1. Google Cloud Console → create/select a project → **enable the Google Calendar API**.
+  2. **Create OAuth client ID → Desktop app** → download JSON → save as `demo/credentials.json`.
+  3. On the OAuth consent screen, add your Google account as a **test user**.
+  4. **Pre-warm the token before recording:** run the smoke test once interactively —
+     it opens a browser consent and writes `demo/token.json`:
+     ```bash
+     /home/team-a/Desktop/ToolCallLM_finetune/.venv/bin/python -c \
+       "import sys; sys.path.insert(0,'demo'); import gcal; \
+        print(gcal.create_event('Test', '2026-06-20', '14:00', 1, ['you@example.com'], 'pre-warm'))"
+     ```
+  Both `credentials.json` and `token.json` are git-ignored. If anything is missing,
+  `schedule_meeting` degrades to a "(simulated)" confirmation so the demo never breaks.
+
 ## The script (run these in order — they're the example buttons in the UI)
 
 | # | Prompt | Shows | Expected tool calls |
@@ -30,6 +48,11 @@ curl -s localhost:8765/v1/models | python3 -m json.tool   # should list "exp3"
 | 3 | "How much is 500 USD in JPY and EUR?" | parallel, different tool | `convert_currency` ×2 |
 | 4 | "Find a good sushi spot in Shibuya and save the top pick to plan.txt." | multi-tool + real artifact | `web_search` → `create_file` (a real file appears under `demo/output/`) |
 | 5 | "Email the team at team@toolcalllm.ai that the demo is ready." | action tool | `send_email` ×1 |
+| 6 | "Find laptops under ¥200,000 and tell me the best one." | sales: catalog search | `search_products` (→ optional `get_product_info`) |
+| 7 | "What are the specs and price of the Color MFP 3000?" | sales: product lookup | `get_product_info` ×1 |
+| 8 | "Quote 8 Laptop Pro 14s and one Color MFP 3000 with a 10% discount for Acme Corp." | sales: quoting | `create_quote` ×1 |
+| 9 | "Schedule a 2-hour meeting next Saturday at 2pm with client@acme.co." | sales: real calendar | `schedule_meeting` (real Google Calendar event) |
+| 10 | **"A customer needs 8 Laptop Pro 14s and a color MFP under ¥800k — find options, build a quote with 10% off, and book a 2-hour follow-up next Saturday 2pm with client@acme.co."** | **chained sales flow (hero shot)** | `search_products` → `create_quote` → `schedule_meeting` |
 
 **Talking points (for non-technical viewers):**
 - #1–2: "I ask in plain English; the model decides *which* API to call, fills the
