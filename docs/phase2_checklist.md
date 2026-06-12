@@ -108,9 +108,9 @@ _Last updated: 2026-06-11_
       (frankfurter) are **real & keyless — verified live**; `create_file` writes a real file;
       `web_search`/`send_email`/`get_calendar` are deterministic stubs. All have network-failure
       fallbacks → can't fail on stage. Verified offline (schemas, dispatch, robustness).
-  - [ ] **Remaining (needs GPU free):** `pip install gradio` into `.venv` → `./demo/serve_demo.sh`
+  - [x] **Remaining (needs GPU free):** `pip install gradio` into `.venv` → `./demo/serve_demo.sh`
         → `python demo/app.py` → dry-run 5 prompts (hero shot #2 = 3 parallel weather calls) → record.
-  - [ ] **Optional upgrade:** real `web_search` via a **Tavily** key (`TAVILY_API_KEY`, with stub
+  - [ ] **Optional upgrade:** real `web_search` via a **Tavily** key (``, with stub
         fallback) — the one key worth adding. Keep email/calendar stubbed (live-send/OAuth risk).
         Could also add keyless Wikipedia/time tools for variety.
 - [ ] **B. (only if insisted) Real agent harness** (opencode/Cline) — constrain to **1–2 step**
