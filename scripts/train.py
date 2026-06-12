@@ -13,9 +13,11 @@ import typer
 from dotenv import load_dotenv
 
 from toolcall_lm.utils.config import apply_env_overrides, load_config
+from toolcall_lm.utils.env_sanitize import sanitize_process_env
 from toolcall_lm.utils.logging import setup_logging
 
 load_dotenv()
+sanitize_process_env()
 app = typer.Typer(add_completion=False, no_args_is_help=True)
 
 

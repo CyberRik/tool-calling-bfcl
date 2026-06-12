@@ -41,6 +41,7 @@ from datasets import Dataset
 from trl import SFTConfig, SFTTrainer
 
 from ..utils.config import DotDict, resolve_path
+from ..utils.env_sanitize import sanitize_process_env
 from ..utils.logging import get_logger, setup_logging
 from ..utils.notifier import TrainingNotifier
 from ..utils.seed import set_seed
@@ -305,6 +306,10 @@ def _ensure_wandb_auth(log) -> bool:
     """
     import netrc as _netrc
     import os
+
+    # Belt-and-suspenders: train.py already sanitizes, but Docker --env-file
+    # injects polluted values before Python starts; re-run here before wandb.init.
+    sanitize_process_env()
 
     if os.environ.get("WANDB_API_KEY"):
         log.info("W&B: WANDB_API_KEY already set in environment.")
