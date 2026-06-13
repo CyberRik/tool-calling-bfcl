@@ -21,9 +21,15 @@ every row is <= max_seq_length, so Unsloth never performs a blind cut.
 
     python scripts/prepare_exp5_blend.py \
         --in  data/train/processed/exp5_blend_50k.jsonl \
-        --out data/train/processed/exp5_blend_16384safe.jsonl \
+        --out data/train/processed/exp5_blend_8192safe.jsonl \
         --model Qwen/Qwen3-8B \
-        --max-seq-length 16384
+        --max-seq-length 8192
+
+The cap MUST equal ``tokenizer.max_seq_length`` in the training config
+(``configs/train_exp5_unsloth.yaml`` -> 8192, the production decision with
+measured sanity evidence). ``scripts/validate_exp5_blend.py`` enforces this match
+(manifest cap == config cap) before training so a stale cap can never reach the
+trainer and cause a blind cut.
 
 Writes the safe JSONL plus a sidecar ``<out>.manifest.json`` recording the row
 accounting (kept / truncated / dropped, and per-source if rows carry a source
@@ -76,7 +82,10 @@ def main() -> None:
     ap.add_argument("--in", dest="in_path", required=True, help="Input blend JSONL")
     ap.add_argument("--out", dest="out_path", required=True, help="Output safe JSONL")
     ap.add_argument("--model", default="Qwen/Qwen3-8B", help="Tokenizer source")
-    ap.add_argument("--max-seq-length", type=int, default=16384)
+    # Default matches the production config cap (train_exp5_unsloth.yaml -> 8192).
+    # Always pass --max-seq-length explicitly to be unambiguous; the default
+    # exists only so a bare invocation produces the canonical 8192-safe blend.
+    ap.add_argument("--max-seq-length", type=int, default=8192)
     ap.add_argument(
         "--limit", type=int, default=0, help="Process only first N rows (0 = all)"
     )

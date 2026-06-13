@@ -189,9 +189,43 @@ def load_training_tokenizer(
 
 def extra_lora_modules_to_save(tokenizer: PreTrainedTokenizerBase) -> list[str]:
     """Modules that must be saved when pad / embedding rows were added.
-    
+
     Disabled: We are reusing <|endoftext|> as the pad token, so we do not
     resize the embeddings. We return [] to keep embed_tokens and lm_head
     frozen, saving ~12GB VRAM.
     """
     return []
+
+
+# Module-name substrings that mean the adapter carries trained embedding rows.
+_EMBEDDING_MODULE_HINTS = ("embed_tokens", "lm_head", "embed", "wte")
+
+
+def adapter_needs_embedding_resize(adapter_config: dict) -> bool:
+    """Decide whether merging an adapter requires resizing the base embeddings.
+
+    An adapter only needs the base vocab resized when it *itself* trained new
+    embedding rows — i.e. it lists an embedding module in ``modules_to_save``.
+    In that case the merge base must be resized to ``len(tokenizer)`` so the
+    saved embed/lm_head tensors line up on load.
+
+    The current EXP4/EXP5 Unsloth path ("Option B") and the legacy BF16/QLoRA
+    path both reuse ``<|endoftext|>`` as the pad token with ``modules_to_save``
+    empty, so the embeddings were never resized during training. Resizing at
+    merge time would then *shrink* the native base vocab (e.g. 151936 -> 151680)
+    away from what the frozen base used during training, corrupting the merged
+    model. For those adapters this returns ``False`` and the merge keeps the
+    base embeddings untouched.
+
+    Args:
+        adapter_config: the parsed ``adapter_config.json`` dict.
+
+    Returns:
+        True iff ``modules_to_save`` references an embedding/lm_head module.
+    """
+    mods = adapter_config.get("modules_to_save") or []
+    if isinstance(mods, str):
+        mods = [mods]
+    return any(
+        any(hint in str(m) for hint in _EMBEDDING_MODULE_HINTS) for m in mods
+    )

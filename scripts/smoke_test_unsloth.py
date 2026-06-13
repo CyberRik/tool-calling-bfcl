@@ -1,10 +1,17 @@
-"""Smoke test: verify Unsloth + Qwen3-8B-unsloth-bnb-4bit on DGX Spark GB10.
+"""Smoke test: verify Unsloth + Qwen3-8B (Option B NF4) on DGX Spark GB10.
 
 Checks:
   1. GPU is visible and is a Blackwell (sm_121) device
   2. unsloth imports without error
   3. 4-bit model loads and fits in memory
   4. One forward-pass generation completes and produces tokens
+
+Default model is the EXP4/production "Option B" base (Qwen/Qwen3-8B quantized to
+NF4 at load via load_in_4bit), matching src/toolcall_lm/training/unsloth_trainer.py.
+This is deliberately NOT unsloth/Qwen3-8B-unsloth-bnb-4bit — the repo rejected the
+pre-quantized model for lower bnb-format coupling on sm_121 and to avoid an
+embedding resize (decision: memory/project_exp5_unsloth_decision). Pass --model to
+smoke-test the pre-quantized variant if you really need to compare.
 
 Usage:
     python scripts/smoke_test_unsloth.py
@@ -19,7 +26,9 @@ import argparse
 import sys
 import traceback
 
-MODEL_DEFAULT = "unsloth/Qwen3-8B-unsloth-bnb-4bit"
+# Option B: canonical base, NF4 applied at load (load_in_4bit=True below).
+# Matches the production trainer; NOT the pre-quantized unsloth-bnb-4bit model.
+MODEL_DEFAULT = "Qwen/Qwen3-8B"
 MAX_SEQ = 8192
 MAX_NEW_TOKENS = 64
 
