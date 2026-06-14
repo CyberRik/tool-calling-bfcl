@@ -63,7 +63,7 @@ train:
   gradient_accumulation_steps: 16     # effective batch = 4 x 16 = 64
   learning_rate: 2.0e-4               # QLoRA standard for a fresh base train
   optim: adamw_8bit                   # Unsloth-recommended, low optimizer memory
-  num_train_epochs: 3
+  num_train_epochs: 1
   lr_scheduler_type: cosine
   warmup_ratio: 0.03
   weight_decay: 0.0
