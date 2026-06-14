@@ -47,24 +47,20 @@ tokenizer:
 # gradient_checkpointing is forced to Unsloth's own mode by the trainer.
 
 train:
-  # ---- Batch sizing (computed for NF4 @ seq 8192 on GB10 122 GB) -----------
-  # Static (NF4 weights ~5.5GB + LoRA/opt ~0.25GB + ctx ~2GB) ~= 8 GB.
-  # Activation peak is set by the LONGEST batch = per_device_batch x 8192.
-  # With Unsloth GC: ~2.7-3.5 GB/sample at 8192 (half of the 16384 figure):
-  #   batch 4  -> ~19-22 GB  (16-18% of pool)  <- CHOSEN: huge safety margin
-  #   batch 8  -> ~30-36 GB  (25-30% of pool)
-  #   batch 16 -> ~52-64 GB  (43-52% of pool)
-  # Reliability-first (peak can't be measured live; vLLM holds the GPU). batch 4
-  # at 8192 leaves enormous headroom. accum is memory-free; effective batch
-  # 64 = 4 x 16 gives smooth gradients for noisy 4-bit (lr 2e-4 holds).
-  # ~50k x 3ep / 64 ~= 2,344 optimizer steps -> ample for rank-16 LoRA.
-  # The 20-step sanity gate logs real peak; if << 50 GB (it will be), raise
-  # per_device to 8 (drop accum to 8, keep eff 64) to halve wall-clock.
-  # MEASURED (sanity 2026-06-12, run q193jclw): peak ~30 GB total at batch 4
-  # (system available dipped 86->56 GB) -> bumped to 8 per the rule above.
-  per_device_train_batch_size: 8
-  per_device_eval_batch_size: 8        # eval is forward-only; cheaper than train
-  gradient_accumulation_steps: 8      # effective batch = 8 x 8 = 64
+  # ---- Batch sizing (MEASURED on the real 50k blend, 2026-06-15) -----------
+  # GB10 is memory-bandwidth-bound, so batch size does NOT raise throughput:
+  # the same long batches take 39s @ b4 vs 78s @ b8 (exactly 2x) -> b8 buys
+  # zero tokens/sec and is ~5% worse per sequence. Measured peak unified mem
+  # (NVML is blind on GB10; read via /proc MemAvailable):
+  #   b4 -> 54 GB  (65 GB headroom)  <- CHOSEN
+  #   b8 -> 92 GB  (and the production b8 run spiked to 100% at the step-500
+  #                 eval -> OOM risk). GC on/off changed neither speed nor mem.
+  # accum is memory-free; effective batch 64 = 4 x 16 (unchanged; lr 2e-4 holds).
+  # ~50k x 3ep / 64 ~= 2,344 optimizer steps. Wall-clock is hardware-capped at
+  # ~130s/optimizer-step regardless of batch; cut epochs or seq cap to go faster.
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 4        # match train; eval is forward-only
+  gradient_accumulation_steps: 16     # effective batch = 4 x 16 = 64
   learning_rate: 2.0e-4               # QLoRA standard for a fresh base train
   optim: adamw_8bit                   # Unsloth-recommended, low optimizer memory
   num_train_epochs: 3
@@ -74,8 +70,8 @@ train:
   max_grad_norm: 1.0
   bf16: true
   fp16: false
-  gradient_checkpointing: true        # informational; trainer uses GC="unsloth"
-  group_by_length: true               # localizes the long-step cost to ~1-5% of steps
+  gradient_checkpointing: true        # kept on; measured no speed cost at b4 (NF4 is weight-bandwidth-bound)
+  group_by_length: false              # padding-free is on, so grouping only reshuffles step order (measured: no speed/mem effect); off = smoother, simpler
   logging_steps: 10
   save_strategy: steps
   save_steps: 200
