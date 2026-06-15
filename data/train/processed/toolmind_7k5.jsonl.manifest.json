@@ -1,0 +1,13 @@
+{
+  "input": "data/train/processed/toolmind_10k.jsonl",
+  "output": "data/train/processed/toolmind_7k5.jsonl",
+  "rows_in": 10000,
+  "rows_out": 7526,
+  "gold_oversampled": false,
+  "buckets": {
+    "keep_other": 5310,
+    "cut_loopy": 1444,
+    "keep_gold": 2216,
+    "cut_giveup": 1030
+  }
+}
