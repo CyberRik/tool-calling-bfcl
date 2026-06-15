@@ -48,8 +48,8 @@ lora:
   # dropout 0.0 enables Unsloth's LoRA fast-path. At 0.05 Unsloth warns it
   # "will patch all other layers, except LoRA matrices, causing a performance
   # hit". This is the ONLY change here that touches regularization (not pure
-  # perf) -- revert to 0.05 if you want the regularization back; the 2.45x
-  # group_by_length win dwarfs this either way.
+  # perf) -- revert to 0.05 if you want the regularization back; the 2.12x
+  # group_by_length win (below) dwarfs this either way.
   dropout: 0.0
 
 train:
@@ -78,7 +78,7 @@ train:
   bf16: true
   fp16: false
   gradient_checkpointing: true        # MANDATORY at seq 8192: GC-off OOM-kills (exit 137; ~87 GB activations > pool). Measured cost +49% (seq2048: 13.87s on vs 9.30s off) -- unavoidable long-context tax.
-  group_by_length: true               # *** THE throughput lever (perf_audit 2026-06-15) *** Measured 2.45x: random+pad batches are 40.8% efficient; sorting by length -> 99.9% (projected ~90h -> ~38h/epoch). Was false on a measured-FALSE "no effect" premise. Reorders examples only (never concatenates) -> response-only masking unaffected.
+  group_by_length: true               # *** THE throughput lever *** MEASURED 2.12x on the real path (clean full-pass A/B 2026-06-15: identical 256 rows, off=847.7s vs on=399.8s -> ~90h -> ~42h/epoch). Length-homogeneous batches are ~2x more efficient than mixed long+short, even with Unsloth padding-free auto-on. Reorders examples only (never concatenates) -> response-only masking unaffected. The config's old "no effect" comment was measured-FALSE.
   logging_steps: 10
   save_strategy: steps
   save_steps: 200
