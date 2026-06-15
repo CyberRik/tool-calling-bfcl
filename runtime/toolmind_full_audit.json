@@ -1,0 +1,31 @@
+{
+  "path": "data/toolmind/raw/graph_syn_datasets/graphsyn.jsonl",
+  "total_rows": 163180,
+  "buckets": {
+    "keep_shallow": 68966,
+    "cut_trivial_single": 36198,
+    "cut_chatter": 10033,
+    "cut_giveup": 6002,
+    "keep_gold": 14245,
+    "keep_deep": 23296,
+    "cut_loopy": 4440
+  },
+  "keep_total": 106507,
+  "keep_pct": 65.3,
+  "cut_total": 56673,
+  "cut_pct": 34.7,
+  "gold_total": 14245,
+  "gold_pct": 8.7,
+  "elapsed_struct_s": 26.8,
+  "gold_token_sample": {
+    "n": 3000,
+    "p50": 3815,
+    "p90": 7625,
+    "p95": 9576,
+    "p99": 16152,
+    "max": 25995,
+    "mean": 4366,
+    "pct_le_8192": 91.7,
+    "pct_le_4096": 55.1
+  }
+}
