@@ -42,40 +42,43 @@ tokenizer:
   # MUST match the pre-pass cap (exp5_blend_8192safe.jsonl) or Unsloth blind-cuts.
   max_seq_length: 8192
 
-# LoRA (r16/a32/drop0.05, 7 projections) inherited from train_common.yaml.
+# LoRA (r16/a32, 7 projections) inherited from train_common.yaml.
 # quantization: block is ignored on this path (NF4 baked in by load_in_4bit).
-# gradient_checkpointing is forced to Unsloth's own mode by the trainer.
+lora:
+  # dropout 0.0 enables Unsloth's LoRA fast-path. At 0.05 Unsloth warns it
+  # "will patch all other layers, except LoRA matrices, causing a performance
+  # hit". This is the ONLY change here that touches regularization (not pure
+  # perf) -- revert to 0.05 if you want the regularization back; the 2.45x
+  # group_by_length win dwarfs this either way.
+  dropout: 0.0
 
 train:
-  # ---- Batch sizing (computed for NF4 @ seq 8192 on GB10 122 GB) -----------
-  # Static (NF4 weights ~5.5GB + LoRA/opt ~0.25GB + ctx ~2GB) ~= 8 GB.
-  # Activation peak is set by the LONGEST batch = per_device_batch x 8192.
-  # With Unsloth GC: ~2.7-3.5 GB/sample at 8192 (half of the 16384 figure):
-  #   batch 4  -> ~19-22 GB  (16-18% of pool)  <- CHOSEN: huge safety margin
-  #   batch 8  -> ~30-36 GB  (25-30% of pool)
-  #   batch 16 -> ~52-64 GB  (43-52% of pool)
-  # Reliability-first (peak can't be measured live; vLLM holds the GPU). batch 4
-  # at 8192 leaves enormous headroom. accum is memory-free; effective batch
-  # 64 = 4 x 16 gives smooth gradients for noisy 4-bit (lr 2e-4 holds).
-  # ~50k x 3ep / 64 ~= 2,344 optimizer steps -> ample for rank-16 LoRA.
-  # The 20-step sanity gate logs real peak; if << 50 GB (it will be), raise
-  # per_device to 8 (drop accum to 8, keep eff 64) to halve wall-clock.
-  # MEASURED (sanity 2026-06-12, run q193jclw): peak ~30 GB total at batch 4
-  # (system available dipped 86->56 GB) -> bumped to 8 per the rule above.
-  per_device_train_batch_size: 8
-  per_device_eval_batch_size: 8        # eval is forward-only; cheaper than train
-  gradient_accumulation_steps: 8      # effective batch = 8 x 8 = 64
+  # ---- Batch sizing (MEASURED on the real GB10, perf_audit 2026-06-15) ------
+  # GB10 is COMPUTE/throughput-bound: it sustains ~600 tok/s for Qwen3-8B QLoRA,
+  # INVARIANT to batch and seq. So batch size does NOT raise throughput --
+  # measured b4=54.5s vs b8=110.7s per microstep (2.03x, flat ~600 tok/s) ->
+  # b8 is pure latency for 0 gain. (NOT weight-bandwidth-bound: if it were,
+  # bigger batches would raise tok/s; they don't.) Measured peak unified mem
+  # (NVML is blind on GB10; read via /proc MemAvailable):
+  #   b4 -> 49.6 GB  (70 GB headroom)  <- CHOSEN
+  #   b8 -> 84.7 GB  (b12 would OOM; "119.6 GB" is the box TOTAL RAM, not a peak)
+  # accum is memory-free; effective batch 64 = 4 x 16 (lr 2e-4 holds).
+  # See docs/research/perf_audit_dgx_spark.md. The real speed lever is
+  # group_by_length (below), NOT batch/quant.
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 4        # match train; eval is forward-only
+  gradient_accumulation_steps: 16     # effective batch = 4 x 16 = 64
   learning_rate: 2.0e-4               # QLoRA standard for a fresh base train
   optim: adamw_8bit                   # Unsloth-recommended, low optimizer memory
-  num_train_epochs: 3
+  num_train_epochs: 1
   lr_scheduler_type: cosine
   warmup_ratio: 0.03
   weight_decay: 0.0
   max_grad_norm: 1.0
   bf16: true
   fp16: false
-  gradient_checkpointing: true        # informational; trainer uses GC="unsloth"
-  group_by_length: true               # localizes the long-step cost to ~1-5% of steps
+  gradient_checkpointing: true        # MANDATORY at seq 8192: GC-off OOM-kills (exit 137; ~87 GB activations > pool). Measured cost +49% (seq2048: 13.87s on vs 9.30s off) -- unavoidable long-context tax.
+  group_by_length: true               # *** THE throughput lever (perf_audit 2026-06-15) *** Measured 2.45x: random+pad batches are 40.8% efficient; sorting by length -> 99.9% (projected ~90h -> ~38h/epoch). Was false on a measured-FALSE "no effect" premise. Reorders examples only (never concatenates) -> response-only masking unaffected.
   logging_steps: 10
   save_strategy: steps
   save_steps: 200

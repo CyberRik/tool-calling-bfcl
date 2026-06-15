@@ -112,7 +112,14 @@ def build_bnb_config(quant_cfg: dict[str, Any]):
         }
         if "quant_storage" in quant_cfg:
             kwargs["bnb_4bit_quant_storage"] = quant_cfg["quant_storage"]
+        if "llm_int8_enable_fp32_cpu_offload" in quant_cfg:
+            kwargs["llm_int8_enable_fp32_cpu_offload"] = quant_cfg["llm_int8_enable_fp32_cpu_offload"]
         return BitsAndBytesConfig(**kwargs)
     if mode == "int8":
-        return BitsAndBytesConfig(load_in_8bit=True)
+        kwargs: dict[str, Any] = {
+            "load_in_8bit": True,
+        }
+        if "llm_int8_enable_fp32_cpu_offload" in quant_cfg:
+            kwargs["llm_int8_enable_fp32_cpu_offload"] = quant_cfg["llm_int8_enable_fp32_cpu_offload"]
+        return BitsAndBytesConfig(**kwargs)
     raise ValueError(f"Unknown quantization mode: {mode}")

@@ -3,7 +3,17 @@
 > Living scratchpad for in-flight ideas. Status legend:
 > `[ ]` todo · `[~]` in progress · `[x]` done · `[?]` needs decision/spike
 
-_Last updated: 2026-06-12_
+_Last updated: 2026-06-15_
+
+> **2026-06-15 — EXP5 step-800 BFCL audit landed → `docs/EXP5_MULTITURN_AUDIT.md`.**
+> Multi-turn STILL ~10–22% (base 22 / miss_func 12 / miss_param 10.5 / long_ctx 15);
+> Clarify/StopLoop/Abstain did **not** help. Root cause refined with hard numbers:
+> the data teaches **narrate/give-up ON ERROR** (after a tool error the next asst turn
+> is corrected-call 26% / prose 39.7% / empty `[]` 34.3%, n=16,399) and never the
+> BFCL within-turn recovery protocol → model ignores `{"error":...}`, re-emits a
+> growing call list, loops (5.6% force-quit). Single-turn 92–97% (pipeline fine).
+> Clarify/Abstain are counterproductive. All other causes ruled out (undertrain,
+> think-leak, truncation, format/handler, masking, NF4). See report for the fix.
 
 ---
 

@@ -1,0 +1,41 @@
+# =============================================================================
+# eval_base_qwen3_8b_bfcl.yaml — BFCL baseline of the *base* Qwen3-8B model
+# =============================================================================
+# This is the untouched base model (no LoRA / no fine-tuning). Use it as the
+# baseline to compare every fine-tuned checkpoint against.
+#
+# Points local_model_path at the local base weights at /home/team-a/Desktop/qwen3
+# (same base used everywhere else in this repo) so no HF download is needed.
+# =============================================================================
+
+extends: eval_bfcl.yaml
+
+eval:
+  # Base Qwen3-8B weights on disk. No adapter, no merge — pure base model.
+  local_model_path: /home/team-a/Desktop/qwen3
+  adapter_path: null
+
+  # Must stay "Qwen/Qwen3-8B" (NOT -FC): base Qwen3 emits <tool_call> tags,
+  # and -FC would select the wrong (Hermes/OpenAI) handler.
+  bfcl_model_name: "Qwen/Qwen3-8B"
+
+  backend: local
+
+  # Output dirs scoped to the base model so results are never overwritten.
+  results_subdir: bfcl_results_base_qwen3_8b
+  metrics_subdir: bfcl_metrics_base_qwen3_8b
+
+  # Greedy decoding required for BFCL fairness — do not change.
+  temperature: 0
+  max_tokens: 512
+
+  # Assumes the GPU is otherwise idle. Drop to ~0.3 if running alongside a job.
+  gpu_memory_utilization: 0.8
+
+  # Pure benchmark run — skip failure analysis. Flip to true if you want a
+  # per-category failure breakdown afterwards.
+  run_failure_analysis: false
+
+tracking:
+  project: toolcall_lm
+  tags: ["eval", "bfcl", "baseline", "qwen3-8b", "base-model"]

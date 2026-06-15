@@ -99,7 +99,7 @@ def respond(user_msg: str, display: list, convo: list):
     display = display + [{"role": "user", "content": user_msg}]
     # Live "working" indicator (collapsible, shows a spinner) while tools run.
     status = {"role": "assistant", "content": "_calling tools…_",
-              "metadata": {"title": "🛠️ Working", "status": "pending"}}
+              "metadata": {"title": " Working", "status": "pending"}}
     yield display + [status], convo, ""
 
     tool_log: list[tuple[str, str, str]] = []   # (name, fmt_args, result)
@@ -141,7 +141,7 @@ def respond(user_msg: str, display: list, convo: list):
 
         running = "\n".join(f"• `{n}({a})`" for n, a, _ in tool_log)
         status = {"role": "assistant", "content": running,
-                  "metadata": {"title": f"🛠️ Ran {len(tool_log)} tool(s)…",
+                  "metadata": {"title": f" Ran {len(tool_log)} tool(s)…",
                                "status": "pending"}}
         yield display + [status], convo, ""
     else:
@@ -154,7 +154,7 @@ def respond(user_msg: str, display: list, convo: list):
             f"**{i}. `{n}({a})`**\n\n→ {r}"
             for i, (n, a, r) in enumerate(tool_log, 1))
         msgs.append({"role": "assistant", "content": detail,
-                     "metadata": {"title": f"🛠️ {len(tool_log)} tool call(s) — show details"}})
+                     "metadata": {"title": f" {len(tool_log)} tool call(s) — show details"}})
     yield msgs, convo, ""
 
 
@@ -171,9 +171,9 @@ EXAMPLES = [
 
 def build_ui() -> gr.Blocks:
     with gr.Blocks(title="ToolCallLM — Tool-Calling Demo", fill_height=True) as ui:
-        gr.Markdown(f"## 🛠️ ToolCallLM live demo — `{MODEL}`\n"
+        gr.Markdown(f"##  ToolCallLM live demo — `{MODEL}`\n"
                     "Ask in natural language. The model uses real tools behind the "
-                    "scenes and answers conversationally — expand **🛠️ tool call(s)** "
+                    "scenes and answers conversationally — expand ** tool call(s)** "
                     "under any reply to see exactly what it called.")
         chatbot = gr.Chatbot(value=[], height=460, show_label=False)
         convo = gr.State([])

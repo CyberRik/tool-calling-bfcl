@@ -1,0 +1,42 @@
+
+=============
+== PyTorch ==
+=============
+
+NVIDIA Release 25.11 (build 231036168)
+PyTorch Version 2.10.0a0+b558c98
+Container image Copyright (c) 2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+Copyright (c) 2014-2024 Facebook Inc.
+Copyright (c) 2011-2014 Idiap Research Institute (Ronan Collobert)
+Copyright (c) 2012-2014 Deepmind Technologies    (Koray Kavukcuoglu)
+Copyright (c) 2011-2012 NEC Laboratories America (Koray Kavukcuoglu)
+Copyright (c) 2011-2013 NYU                      (Clement Farabet)
+Copyright (c) 2006-2010 NEC Laboratories America (Ronan Collobert, Leon Bottou, Iain Melvin, Jason Weston)
+Copyright (c) 2006      Idiap Research Institute (Samy Bengio)
+Copyright (c) 2001-2004 Idiap Research Institute (Ronan Collobert, Samy Bengio, Johnny Mariethoz)
+Copyright (c) 2015      Google Inc.
+Copyright (c) 2015      Yangqing Jia
+Copyright (c) 2013-2016 The Caffe contributors
+All rights reserved.
+
+Various files include modifications (c) NVIDIA CORPORATION & AFFILIATES.  All rights reserved.
+
+GOVERNING TERMS: The software and materials are governed by the NVIDIA Software License Agreement
+(found at https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-software-license-agreement/)
+and the Product-Specific Terms for NVIDIA AI Products
+(found at https://www.nvidia.com/en-us/agreements/enterprise-software/product-specific-terms-for-ai-products/).
+
+[transformer_engine.pytorch.attention.dot_product_attention.utils|WARNING]Supported flash-attn versions are >= 2.7.3, <= 2.8.1. Found flash-attn 2.8.2.
+🦥 Unsloth: Will patch your computer to enable 2x faster free finetuning.
+🦥 Unsloth Zoo will now patch everything to make training faster!
+==((====))==  Unsloth 2026.6.3: Fast Qwen3 patching. Transformers: 4.56.2.
+   \\   /|    NVIDIA GB10. Num GPUs = 1. Max memory: 119.636 GB. Platform: Linux.
+O^O/ \_/ \    Torch: 2.10.0a0+b558c986e8.nv25.11. CUDA: 12.1. CUDA Toolkit: 13.0. Triton: 3.4.0
+\        /    Bfloat16 = TRUE. FA [Xformers = 0.0.33+aa7bc36.d20260612. FA2 = True]
+ "-____-"     Free license: http://github.com/unslothai/unsloth
+Unsloth: Fast downloading is enabled - ignore downloading bars which are red colored!
+Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s]Loading checkpoint shards:  20%|██        | 1/5 [00:21<01:27, 21.98s/it]Loading checkpoint shards:  40%|████      | 2/5 [00:40<00:59, 19.79s/it]Loading checkpoint shards:  60%|██████    | 3/5 [00:58<00:38, 19.22s/it]Loading checkpoint shards:  80%|████████  | 4/5 [01:17<00:19, 19.12s/it]Loading checkpoint shards: 100%|██████████| 5/5 [01:26<00:00, 15.41s/it]Loading checkpoint shards: 100%|██████████| 5/5 [01:26<00:00, 17.32s/it]
+Unsloth: Dropout = 0 is supported for fast patching. You are using dropout = 0.05.
+Unsloth will patch all other layers, except LoRA matrices, causing a performance hit.
+Unsloth 2026.6.3 patched 36 layers with 0 QKV layers, 0 O layers and 0 MLP layers.
+RESULT {"tag": "bf16_uns_gc_b4_8192", "engine": "unsloth", "quant": "bf16", "gc": "true", "batch": 4, "seq": 8192, "attn": "flash_attention_2", "load_s": 114.1, "step_s_median": 58.353, "step_s_min": 56.052, "step_s_max": 60.055, "tokens_per_step": 32768, "tokens_per_s": 561.5, "peak_mem_gib": 62.7, "model_mem_gib": 16.5, "mem_total_gib": 119.6, "raw_times": [58.353, 58.569, 56.052, 57.482, 60.055]}

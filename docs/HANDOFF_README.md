@@ -53,6 +53,15 @@ The target is a model that simultaneously achieves:
 
 The central tension of this project: **single-turn SFT makes the model forget multi-turn behavior**. Solving this is the defining research challenge.
 
+> **2026-06-15 update — multi-turn root cause pinned (see `docs/EXP5_MULTITURN_AUDIT.md`).**
+> EXP5 (step-800) multi-turn is still ~10–22% despite added synthetic data. Cause is
+> the **data distribution**, not the pipeline (single-turn 92–97%): the blend teaches
+> *narrate/give-up on a tool error* (corrected-call only 26% after errors) and never the
+> BFCL within-turn recovery protocol, so the model ignores `{"error":...}` feedback and
+> loops. Fix = agentic execution-recovery SFT (raw-dict feedback, corrective-next-action-only)
+> + cut/gate Clarify/Abstain. All other causes (undertrain/think-leak/truncation/format/
+> masking/NF4) ruled out in the report.
+
 ### The Three-Phase Training Strategy
 
 ```

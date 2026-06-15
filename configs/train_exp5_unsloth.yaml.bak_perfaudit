@@ -1,0 +1,95 @@
+# =============================================================================
+# train_exp5_unsloth.yaml — EXP5 production: Unsloth NF4 QLoRA (Qwen3-8B)
+# =============================================================================
+# Single production training path after the FP8/TE retirement.
+# Engine = unsloth -> scripts/train.py dispatches to
+# src/toolcall_lm/training/unsloth_trainer.py (FastLanguageModel +
+# train_on_responses_only). Decision/evidence:
+# docs/research/{exp5_prepass_validation,behavioral_subset_validation,
+# sm121_bitsandbytes_validation}.md
+#
+# PREREQUISITE: run the overlong-safety pre-pass FIRST so Unsloth never
+# blind-cuts a tool call:
+#   python scripts/prepare_exp5_blend.py \
+#     --in  data/train/processed/exp5_blend_50k.jsonl \
+#     --out data/train/processed/exp5_blend_8192safe.jsonl \
+#     --model Qwen/Qwen3-8B --max-seq-length 8192
+#
+# Launch:
+#   python scripts/train.py -c configs/train_exp5_unsloth.yaml --resume none
+# =============================================================================
+
+extends: train_common.yaml
+
+engine: unsloth                       # routes to unsloth_trainer.run_training
+
+run_name: exp5_unsloth_nf4_qlora
+output_subdir: exp5_unsloth_nf4
+
+model:
+  # OPTION B: base Qwen3-8B, NF4 applied at load by FastLanguageModel.
+  # (NOT unsloth/Qwen3-8B-unsloth-bnb-4bit — lower bnb-format coupling on sm_121;
+  #  base ships pad=<|endoftext|> != eos, so no resize.)
+  name: Qwen/Qwen3-8B
+  # FA2 (flash-attn 2.8.2, built for sm_121 in the prod image) — O(N) memory at
+  # seq 16384, preferred over SDPA. Unsloth falls back to xformers/SDPA if FA2
+  # fails to load. (SDPA was only required on the retired FP8/TE path.)
+  attn_implementation: flash_attention_2
+
+tokenizer:
+  # 8192: turn-aware pre-pass keeps 99.5% of ToolMind chains intact at this cap
+  # (only ~0.5% lose an old turn; final assistant target + EOS always preserved).
+  # MUST match the pre-pass cap (exp5_blend_8192safe.jsonl) or Unsloth blind-cuts.
+  max_seq_length: 8192
+
+# LoRA (r16/a32/drop0.05, 7 projections) inherited from train_common.yaml.
+# quantization: block is ignored on this path (NF4 baked in by load_in_4bit).
+# gradient_checkpointing is forced to Unsloth's own mode by the trainer.
+
+train:
+  # ---- Batch sizing (MEASURED on the real 50k blend, 2026-06-15) -----------
+  # GB10 is memory-bandwidth-bound, so batch size does NOT raise throughput:
+  # the same long batches take 39s @ b4 vs 78s @ b8 (exactly 2x) -> b8 buys
+  # zero tokens/sec and is ~5% worse per sequence. Measured peak unified mem
+  # (NVML is blind on GB10; read via /proc MemAvailable):
+  #   b4 -> 54 GB  (65 GB headroom)  <- CHOSEN
+  #   b8 -> 92 GB  (and the production b8 run spiked to 100% at the step-500
+  #                 eval -> OOM risk). GC on/off changed neither speed nor mem.
+  # accum is memory-free; effective batch 64 = 4 x 16 (unchanged; lr 2e-4 holds).
+  # ~50k x 3ep / 64 ~= 2,344 optimizer steps. Wall-clock is hardware-capped at
+  # ~130s/optimizer-step regardless of batch; cut epochs or seq cap to go faster.
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 4        # match train; eval is forward-only
+  gradient_accumulation_steps: 16     # effective batch = 4 x 16 = 64
+  learning_rate: 2.0e-4               # QLoRA standard for a fresh base train
+  optim: adamw_8bit                   # Unsloth-recommended, low optimizer memory
+  num_train_epochs: 1
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  max_grad_norm: 1.0
+  bf16: true
+  fp16: false
+  gradient_checkpointing: true        # kept on; measured no speed cost at b4 (NF4 is weight-bandwidth-bound)
+  group_by_length: false              # padding-free is on, so grouping only reshuffles step order (measured: no speed/mem effect); off = smoother, simpler
+  logging_steps: 10
+  save_strategy: steps
+  save_steps: 200
+  save_total_limit: 3
+  eval_strategy: steps                # light monitoring; BFCL/TauBench is the real eval
+  eval_steps: 500
+  report_to: ["wandb"]
+  overfit_single_batch: false
+
+data:
+  # Overlong-SAFE blend produced by scripts/prepare_exp5_blend.py.
+  # (30k base + 10k ToolMind + Clarify 4k + StopLoop 3.5k + Abstain 2.5k.)
+  train_file: data/train/processed/exp5_blend_8192safe.jsonl
+  val_fraction: 0.03
+  split_seed: 1234
+  max_val_examples: 200
+
+tracking:
+  use_wandb: true
+  project: toolcall_lm
+  tags: ["exp5", "unsloth", "nf4-qlora", "qwen3-8b", "seq8192"]

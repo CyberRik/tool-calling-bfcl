@@ -1,0 +1,48 @@
+# =============================================================================
+# eval_exp5_step800_bfcl.yaml — BFCL eval of EXP5 (Unsloth NF4 QLoRA) @ step 800
+# =============================================================================
+# Checkpoint: outputs/checkpoints/exp5_unsloth_nf4/checkpoint-800 (mid-training).
+# Merge first (CPU) into a full model, then point local_model_path at it:
+#   CUDA_VISIBLE_DEVICES="" PYTHONPATH=src \
+#     python scripts/merge_adapter.py \
+#       /home/team-a/Desktop/qwen3 \
+#       outputs/checkpoints/exp5_unsloth_nf4/checkpoint-800 \
+#       outputs/merged_exp5_unsloth_nf4_step800
+# (Option-B adapter: no embedding resize; base = local /home/team-a/Desktop/qwen3.)
+# =============================================================================
+
+extends: eval_bfcl.yaml
+
+eval:
+  # Merged exp5 step-800 model (checkpoint-800 merged via merge_adapter.py).
+  # Base: /home/team-a/Desktop/qwen3 + LoRA from checkpoint-800.
+  local_model_path: outputs/merged_exp5_unsloth_nf4_step800
+
+  # No adapter needed — weights are already merged.
+  adapter_path: null
+
+  # bfcl_model_name must stay "Qwen/Qwen3-8B" (NOT Qwen3-8B-FC).
+  # Our model was trained with <tool_call> tags; -FC selects the wrong handler.
+  bfcl_model_name: "Qwen/Qwen3-8B"
+
+  # Output dirs scoped to this exact checkpoint so results are never overwritten.
+  results_subdir: bfcl_results_exp5_step800
+  metrics_subdir: bfcl_metrics_exp5_step800
+
+  # Analyse failures after scoring — useful for diagnosing remaining weaknesses.
+  run_failure_analysis: true
+
+  # Greedy decoding required for BFCL fairness — do not change.
+  temperature: 0
+  max_tokens: 512
+
+  # vLLM memory fraction. 0.8 assumes the GPU is otherwise idle (training done).
+  # If you must run alongside a live training job, drop this to ~0.3.
+  gpu_memory_utilization: 0.8
+
+# W&B is enabled via env vars (WANDB_API_KEY, WANDB_MODE=online).
+# The eval script creates a run named "eval_bfcl_metrics_exp5_step800"
+# in project "toolcall_lm". Tags below are stored in the wandb run config dict.
+tracking:
+  project: toolcall_lm
+  tags: ["eval", "bfcl", "exp5", "step800", "qwen3-8b", "merged", "unsloth-nf4"]

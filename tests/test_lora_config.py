@@ -117,6 +117,14 @@ def test_bnb_int8_load_in_8bit():
     assert _bnb({"mode": "int8"}).load_in_8bit is True
 
 
+def test_bnb_llm_int8_enable_fp32_cpu_offload():
+    pytest.importorskip("transformers")
+    cfg = _bnb({"mode": "int8", "llm_int8_enable_fp32_cpu_offload": True})
+    assert cfg.llm_int8_enable_fp32_cpu_offload is True
+    cfg_nf4 = _bnb({"mode": "nf4", "llm_int8_enable_fp32_cpu_offload": True})
+    assert cfg_nf4.llm_int8_enable_fp32_cpu_offload is True
+
+
 # ---------------------------------------------------------------------------
 # build_bnb_config — invalid mode
 # ---------------------------------------------------------------------------
