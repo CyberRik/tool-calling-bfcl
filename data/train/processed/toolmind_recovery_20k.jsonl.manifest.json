@@ -1,0 +1,10 @@
+{
+  "input": "data/toolmind/raw/graph_syn_datasets/graphsyn.jsonl",
+  "output": "data/train/processed/toolmind_recovery_20k.jsonl",
+  "n_target": 20000,
+  "gold_available": 14245,
+  "deep_available": 23296,
+  "gold_used": 14245,
+  "deep_used": 5755,
+  "written": 20000
+}
