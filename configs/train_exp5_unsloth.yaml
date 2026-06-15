@@ -42,22 +42,29 @@ tokenizer:
   # MUST match the pre-pass cap (exp5_blend_8192safe.jsonl) or Unsloth blind-cuts.
   max_seq_length: 8192
 
-# LoRA (r16/a32/drop0.05, 7 projections) inherited from train_common.yaml.
+# LoRA (r16/a32, 7 projections) inherited from train_common.yaml.
 # quantization: block is ignored on this path (NF4 baked in by load_in_4bit).
-# gradient_checkpointing is forced to Unsloth's own mode by the trainer.
+lora:
+  # dropout 0.0 enables Unsloth's LoRA fast-path. At 0.05 Unsloth warns it
+  # "will patch all other layers, except LoRA matrices, causing a performance
+  # hit". This is the ONLY change here that touches regularization (not pure
+  # perf) -- revert to 0.05 if you want the regularization back; the 2.45x
+  # group_by_length win dwarfs this either way.
+  dropout: 0.0
 
 train:
-  # ---- Batch sizing (MEASURED on the real 50k blend, 2026-06-15) -----------
-  # GB10 is memory-bandwidth-bound, so batch size does NOT raise throughput:
-  # the same long batches take 39s @ b4 vs 78s @ b8 (exactly 2x) -> b8 buys
-  # zero tokens/sec and is ~5% worse per sequence. Measured peak unified mem
+  # ---- Batch sizing (MEASURED on the real GB10, perf_audit 2026-06-15) ------
+  # GB10 is COMPUTE/throughput-bound: it sustains ~600 tok/s for Qwen3-8B QLoRA,
+  # INVARIANT to batch and seq. So batch size does NOT raise throughput --
+  # measured b4=54.5s vs b8=110.7s per microstep (2.03x, flat ~600 tok/s) ->
+  # b8 is pure latency for 0 gain. (NOT weight-bandwidth-bound: if it were,
+  # bigger batches would raise tok/s; they don't.) Measured peak unified mem
   # (NVML is blind on GB10; read via /proc MemAvailable):
-  #   b4 -> 54 GB  (65 GB headroom)  <- CHOSEN
-  #   b8 -> 92 GB  (and the production b8 run spiked to 100% at the step-500
-  #                 eval -> OOM risk). GC on/off changed neither speed nor mem.
-  # accum is memory-free; effective batch 64 = 4 x 16 (unchanged; lr 2e-4 holds).
-  # ~50k x 3ep / 64 ~= 2,344 optimizer steps. Wall-clock is hardware-capped at
-  # ~130s/optimizer-step regardless of batch; cut epochs or seq cap to go faster.
+  #   b4 -> 49.6 GB  (70 GB headroom)  <- CHOSEN
+  #   b8 -> 84.7 GB  (b12 would OOM; "119.6 GB" is the box TOTAL RAM, not a peak)
+  # accum is memory-free; effective batch 64 = 4 x 16 (lr 2e-4 holds).
+  # See docs/research/perf_audit_dgx_spark.md. The real speed lever is
+  # group_by_length (below), NOT batch/quant.
   per_device_train_batch_size: 4
   per_device_eval_batch_size: 4        # match train; eval is forward-only
   gradient_accumulation_steps: 16     # effective batch = 4 x 16 = 64
@@ -70,8 +77,8 @@ train:
   max_grad_norm: 1.0
   bf16: true
   fp16: false
-  gradient_checkpointing: true        # kept on; measured no speed cost at b4 (NF4 is weight-bandwidth-bound)
-  group_by_length: false              # padding-free is on, so grouping only reshuffles step order (measured: no speed/mem effect); off = smoother, simpler
+  gradient_checkpointing: true        # MANDATORY at seq 8192: GC-off OOM-kills (exit 137; ~87 GB activations > pool). Measured cost +49% (seq2048: 13.87s on vs 9.30s off) -- unavoidable long-context tax.
+  group_by_length: true               # *** THE throughput lever (perf_audit 2026-06-15) *** Measured 2.45x: random+pad batches are 40.8% efficient; sorting by length -> 99.9% (projected ~90h -> ~38h/epoch). Was false on a measured-FALSE "no effect" premise. Reorders examples only (never concatenates) -> response-only masking unaffected.
   logging_steps: 10
   save_strategy: steps
   save_steps: 200
