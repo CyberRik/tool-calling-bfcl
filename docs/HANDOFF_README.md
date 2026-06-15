@@ -61,6 +61,13 @@ The central tension of this project: **single-turn SFT makes the model forget mu
 > loops. Fix = agentic execution-recovery SFT (raw-dict feedback, corrective-next-action-only)
 > + cut/gate Clarify/Abstain. All other causes (undertrain/think-leak/truncation/format/
 > masking/NF4) ruled out in the report.
+>
+> **Fix built (EXP6):** recovery-data generators — A1 teacher `recovery` mode in
+> `synthetic_data_gen/generate_synthetic_multiturn.py` + A2 executor-grounded
+> `synthetic_data_gen/generate_recovery_multistep.py` (real GorillaFileSystem).
+> Configs `configs/train_exp6_recovery.yaml` + `configs/eval_exp6_recovery_bfcl.yaml`.
+> Full runbook: `docs/EXP5_MULTITURN_AUDIT.md` §9–§10. (Teacher/train/eval runs
+> pending GPU; use `--gpu-memory-utilization 0.80`.)
 
 ### The Three-Phase Training Strategy
 

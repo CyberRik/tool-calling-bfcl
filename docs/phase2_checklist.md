@@ -14,6 +14,16 @@ _Last updated: 2026-06-15_
 > growing call list, loops (5.6% force-quit). Single-turn 92–97% (pipeline fine).
 > Clarify/Abstain are counterproductive. All other causes ruled out (undertrain,
 > think-leak, truncation, format/handler, masking, NF4). See report for the fix.
+>
+> **FIX BUILT (EXP6, 2026-06-15):** two recovery-data generators teach autonomous
+> error recovery — A1 teacher `recovery` mode in `generate_synthetic_multiturn.py`
+> and A2 executor-grounded `generate_recovery_multistep.py` (real GorillaFileSystem).
+> A2 CPU-verified (200 ex, invariants 100%, preprocesses to XLAM). Configs:
+> `train_exp6_recovery.yaml` (warm-start from step-800 merged, `max_steps:400`),
+> `eval_exp6_recovery_bfcl.yaml`. ⏳ DEFERRED (GPU): A1 teacher run + blend +
+> continue-train + eval. Full runbook in `docs/EXP5_MULTITURN_AUDIT.md` §10.
+> Gotcha: `--gpu-memory-utilization 0.80` (0.90 fails; only ~99 GB free).
+> EXP5 training died at step ~876 (Jun-14); checkpoint-800 is the last save.
 
 ---
 
