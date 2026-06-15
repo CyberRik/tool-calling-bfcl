@@ -134,6 +134,8 @@ Generate multi-turn trajectories that match the BFCL execution protocol:
 - Add Stage-A recovery data at **~15–25%** of the blend; replay single-turn XLAM
   to protect the 92–97% AST.
 
+  
+
 ### Stage C — Retrain + eval (recommended: validate-cheap-first)
 1. Build ~5–8k Stage-A examples; continued-finetune from `checkpoint-800` for a
    few hundred steps; re-eval **multi-turn only**.
