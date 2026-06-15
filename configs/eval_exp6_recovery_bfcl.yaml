@@ -1,0 +1,33 @@
+# =============================================================================
+# eval_exp6_recovery_bfcl.yaml — BFCL eval of EXP6 (recovery fine-tune)
+# =============================================================================
+# Clone of eval_exp5_step800_bfcl.yaml pointed at the EXP6 checkpoint.
+# Merge the EXP6 adapter first, then point local_model_path at the merged dir:
+#   CUDA_VISIBLE_DEVICES="" PYTHONPATH=src python scripts/merge_adapter.py \
+#     outputs/merged_exp5_unsloth_nf4_step800 \
+#     outputs/checkpoints/exp6_recovery/<checkpoint-N> \
+#     outputs/merged_exp6_recovery
+# NOTE: the base for THIS merge is the EXP5-step800 merged model (the warm-start
+# base used in train_exp6_recovery.yaml), NOT raw Qwen3-8B.
+# =============================================================================
+
+extends: eval_bfcl.yaml
+
+eval:
+  local_model_path: outputs/merged_exp6_recovery
+  adapter_path: null
+  bfcl_model_name: "Qwen/Qwen3-8B"      # non-FC handler parses our XLAM output
+
+  results_subdir: bfcl_results_exp6_recovery
+  metrics_subdir: bfcl_metrics_exp6_recovery
+  run_failure_analysis: true
+
+  temperature: 0
+  max_tokens: 512
+  # 0.80 (not 0.90): only ~99 GB of the 119.6 GB unified pool is free once the
+  # desktop apps are running. 0.90 fails vLLM engine init. 0.80 = ~95.7 GB, fits.
+  gpu_memory_utilization: 0.80
+
+tracking:
+  project: toolcall_lm
+  tags: ["eval", "bfcl", "exp6", "recovery", "qwen3-8b", "merged"]

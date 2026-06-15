@@ -1,0 +1,63 @@
+# =============================================================================
+# train_exp6_recovery.yaml — EXP6: warm-started recovery fine-tune
+# =============================================================================
+# Stage A/C of the EXP5 multi-turn fix (docs/EXP5_MULTITURN_AUDIT.md).
+# Warm-starts from EXP5 step-800 (merged to full weights) and continues on the
+# RECOVERY-ENRICHED, REBALANCED blend so the model learns autonomous tool-error
+# recovery (the skill the EXP5 blend never taught).
+#
+# Continue-training pattern = the EXP3 pattern (merge -> fresh QLoRA on merged),
+# NOT `--resume` (which would restore the old optimizer/step/data-order). Run
+# `--resume none`.
+#
+# PREREQUISITES (no GPU for #1; GPU for #2-#3):
+#   1. Merge EXP5 step-800 -> full weights:
+#        CUDA_VISIBLE_DEVICES="" PYTHONPATH=src \
+#          python scripts/merge_adapter.py \
+#            /home/team-a/Desktop/qwen3 \
+#            outputs/checkpoints/exp5_unsloth_nf4/checkpoint-800 \
+#            outputs/merged_exp5_unsloth_nf4_step800
+#   2. Generate recovery data (see docs/SYNTHETIC_DATA.md):
+#        - A1 (teacher):   generate_synthetic_multiturn.py --mode recovery ...
+#        - A2 (executor):  generate_recovery_multistep.py ...
+#   3. Build the rebalanced blend, then the 8192-safe pre-pass (writes the
+#      train_file referenced below). See docs/EXP5_MULTITURN_AUDIT.md §"Commands".
+#
+# Launch:
+#   python scripts/train.py -c configs/train_exp6_recovery.yaml --resume none
+# =============================================================================
+
+extends: train_exp5_unsloth.yaml
+
+run_name: exp6_recovery_contfrom800
+output_subdir: exp6_recovery
+
+model:
+  # Warm start from EXP5 step-800 (merged). FastLanguageModel re-applies NF4 at
+  # load (load_in_4bit), so the QLoRA path is unchanged — only the starting
+  # weights differ from base Qwen3-8B.
+  name: outputs/merged_exp5_unsloth_nf4_step800
+  attn_implementation: flash_attention_2
+
+data:
+  # Recovery-enriched, rebalanced, 8192-safe blend (built by build_synthetic_blend.py
+  # -> prepare_exp5_blend.py). stop_loop & abstain dropped; recovery ~15-25%;
+  # single-turn replayed to protect AST.
+  train_file: data/train/processed/exp6_recovery_blend_8192safe.jsonl
+  val_fraction: 0.03
+  split_seed: 1234
+  max_val_examples: 200
+
+train:
+  # CHEAP-VALIDATION run: a short warm-start, NOT a full 3-epoch retrain. Bumps
+  # multi-turn enough to confirm the data fix before committing to a full exp6.
+  # Remove max_steps (and set num_train_epochs) for the full run.
+  max_steps: 400
+  save_steps: 100
+  eval_steps: 100
+  save_total_limit: 4
+
+tracking:
+  use_wandb: true
+  project: toolcall_lm
+  tags: ["exp6", "recovery", "contfrom800", "unsloth", "nf4-qlora", "qwen3-8b", "cheap-validation"]

@@ -24,6 +24,14 @@ artificially out-of-domain.
 
 ## What is generated
 
+> **2026-06-15 — Recovery generators added (EXP6).** The EXP5 audit
+> (`docs/EXP5_MULTITURN_AUDIT.md`) showed the shipped modes
+> (`clarify`/`stop_loop`/`abstain`) never taught autonomous tool-error
+> *recovery* — and `stop_loop` teaches the opposite (give up after two tries).
+> Two recovery generators now fill that gap (see §"Recovery generators" below):
+> a teacher-driven `recovery` mode and an executor-grounded `recovery_multistep`
+> script.
+
 ### 1. Multi-turn self-correction (`synthetic_multiturn.jsonl`)
 
 Each example shows the full error-recovery loop:
@@ -349,12 +357,61 @@ echo quit | nvidia-cuda-mps-control
 
 ---
 
+## Recovery generators (EXP6 — the autonomous error-recovery fix)
+
+Goal: teach the model to read a raw tool error, issue **only the next corrective
+action** (never re-emit the batch, never narrate, never ask the user), and stop
+with `[]` once the goal state is reached. Two complementary sub-modes:
+
+### A1 — teacher-driven `recovery` (stateless, broad coverage)
+A 4th mode in `generate_synthetic_multiturn.py`. Same proven recipe as the other
+modes (spec pre-selection → skeleton-last prompt → structured-JSON decoding →
+deterministic `_validate` → optional `--judge`). Arc: user → call with a
+subtly-wrong arg → raw error → **self-corrected call (no user turn)** → success →
+`[]`. The validator enforces: acts first (no narration before the first call),
+≥2 differing calls, an error precedes recovery, the final tool result is a
+success, ends with `[]`.
+
+```bash
+source /home/team-a/Desktop/ToolCallLM_finetune/.venv/bin/activate
+export PATH=/usr/local/cuda/bin:$PATH HF_HUB_OFFLINE=1
+python synthetic_data_gen/generate_synthetic_multiturn.py \
+    --mode recovery --num-examples 100 --enforce-eager --judge \
+    --gpu-memory-utilization 0.80 \
+    --dump-rejects runtime/recovery_rejects.jsonl
+# NOTE: use 0.80, NOT the script default 0.90 — only ~99 GB of the 119.6 GB
+# unified pool is free with the desktop running; 0.90 fails vLLM engine init.
+```
+
+### A2 — executor-grounded `recovery_multistep` (stateful, highest fidelity)
+`synthetic_data_gen/generate_recovery_multistep.py`. Imports the REAL BFCL
+backend (`bfcl_eval ... GorillaFileSystem`), seeds NOVEL file-tree scenarios (our
+own — NOT the BFCL test cases) and **executes** each call so tool results are
+authentic (`{"error": ...}` / success). Five arc families (cat/echo/rm/rmdir/mv)
+covering cd/ls/find navigation. Every emitted arc is verified: first attempt
+errors, final attempt succeeds, no succeeded call is ever re-issued.
+**CPU-only — safe to run with the GPU busy.**
+
+```bash
+python synthetic_data_gen/generate_recovery_multistep.py \
+    --num-examples 2000 --seed 42 \
+    --output data/train/raw/synthetic_recovery_multistep.jsonl
+```
+
+Both write the standard raw schema (`{"messages":[...], "tools":[...]}`) and flow
+through `build_synthetic_blend.py` unchanged — `preprocess_directory` converts the
+structured `tool_calls` into the XLAM training string `[func(arg='v')]` while
+tool results stay as raw `{"error": ...}` strings (matching BFCL feedback).
+
+---
+
 ## File reference
 
 | File | Purpose |
 |------|---------|
 | `synthetic_data_gen/tool_sampler.py` | Load real tool specs from processed data; sample N tools randomly |
-| `synthetic_data_gen/generate_synthetic_multiturn.py` | Generate error-recovery multi-turn examples |
+| `synthetic_data_gen/generate_synthetic_multiturn.py` | Multi-turn examples; modes: clarify / stop_loop / abstain / **recovery** |
+| `synthetic_data_gen/generate_recovery_multistep.py` | **Executor-grounded** stateful error-recovery (real GorillaFileSystem) |
 | `synthetic_data_gen/generate_synthetic_negatives_72b.py` | Generate no-call / refusal examples |
 | `synthetic_data_gen/test_teacher.py` | Smoke test for the teacher model |
 | `scripts/build_synthetic_blend.py` | Preprocess raw synthetic + merge with base → new training file |

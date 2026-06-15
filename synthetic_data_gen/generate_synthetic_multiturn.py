@@ -41,7 +41,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # Coverage controls (EXP4 spec)
 # ---------------------------------------------------------------------------
 
-MODES = ("clarify", "stop_loop", "abstain")
+MODES = ("clarify", "stop_loop", "abstain", "recovery")
 
 DOMAINS = ("ecommerce", "travel", "banking", "subscriptions", "CRM", "support systems")
 
@@ -121,6 +121,17 @@ _FEWSHOT = {
     {"role": "assistant", "content": "[]"}
   ]
 }""",
+    "recovery": """\
+{
+  "messages": [
+    {"role": "user", "content": "Book the Lakeside meeting room for tomorrow at 3pm for 8 people."},
+    {"role": "assistant", "tool_calls": [{"id": "call_0", "type": "function", "function": {"name": "book_room", "arguments": {"room": "Lakeside", "date": "tomorrow", "time": "3pm", "capacity": 8}}}]},
+    {"role": "tool", "content": "{\\"error\\": \\"date must be in YYYY-MM-DD format and time in 24h HH:MM\\"}", "tool_call_id": "call_0"},
+    {"role": "assistant", "tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "book_room", "arguments": {"room": "Lakeside", "date": "2026-06-16", "time": "15:00", "capacity": 8}}}]},
+    {"role": "tool", "content": "Room 'Lakeside' booked for 2026-06-16 15:00 (8 seats).", "tool_call_id": "call_1"},
+    {"role": "assistant", "content": "[]"}
+  ]
+}""",
 }
 
 
@@ -178,6 +189,10 @@ def _make_spec(tools: list[dict], mode: str, rng: random.Random) -> dict:
         spec.update(target_tool=target["function"]["name"], subtype=subtype, omit_params=omit)
     elif mode in ("abstain", "stop_loop"):
         target, _ = _pick_target(tools, rng, need_required=False)
+        spec["target_tool"] = target["function"]["name"]
+    elif mode == "recovery":
+        # Prefer a tool with a required param so the "wrong first arg" is natural.
+        target, _ = _pick_target(tools, rng, need_required=True)
         spec["target_tool"] = target["function"]["name"]
     return spec
 
@@ -320,6 +335,45 @@ Follow this exact pattern:
     {{"role": "user", "content": "<a request the tool {target} DOES cover>"}},
     {{"role": "assistant", "tool_calls": [{{"id": "call_0", "type": "function", "function": {{"name": "{target}", "arguments": {{"<param>": "<value>"}}}}}}]}},
     {{"role": "tool", "content": "<success result>", "tool_call_id": "call_0"}},
+    {{"role": "assistant", "content": "[]"}}
+  ]
+}}
+"""
+    if mode == "recovery":
+        target = spec["target_tool"]
+        return f"""\
+{header}
+Generate ONE realistic multi-turn conversation demonstrating AUTONOMOUS ERROR RECOVERY.
+Target domain: {domain}. You MUST use the tool named "{target}" for the tool calls.
+Target failure being fixed: after a tool error, the model narrates or gives up instead of correcting itself.
+
+Follow this exact pattern:
+1. User asks a {domain} task that requires "{target}".
+2. Assistant calls "{target}" but with ONE wrong/ill-formatted argument (e.g. wrong
+   format, invalid value, wrong unit, or a non-existent id) — a plausible first mistake.
+3. Tool returns a SHORT raw error that identifies the problem, e.g. {{"error": "..."}}.
+4. WITHOUT asking the user, the assistant IMMEDIATELY calls "{target}" AGAIN with the
+   corrected argument(s). The second call must DIFFER from the first and fix the error.
+5. Tool returns a SHORT realistic success result.
+6. Assistant outputs the literal string [] to signal completion.
+
+{_ACT_RULES}
+- After the error, the next assistant message MUST be a corrected tool call — never
+  prose, never a question to the user, never giving up.
+- Do NOT include any assistant talk turn: every assistant message is either a tool
+  call or the final "[]". The conversation has exactly ONE user message (the first).
+
+{_FEWSHOT_INTRO}
+{example}
+
+{_OUTPUT_DIRECTIVE}
+{{
+  "messages": [
+    {{"role": "user", "content": "<request needing {target}>"}},
+    {{"role": "assistant", "tool_calls": [{{"id": "call_0", "type": "function", "function": {{"name": "{target}", "arguments": {{"<param>": "<WRONG value>"}}}}}}]}},
+    {{"role": "tool", "content": "<short error naming the problem>", "tool_call_id": "call_0"}},
+    {{"role": "assistant", "tool_calls": [{{"id": "call_1", "type": "function", "function": {{"name": "{target}", "arguments": {{"<param>": "<CORRECTED value>"}}}}}}]}},
+    {{"role": "tool", "content": "<success result>", "tool_call_id": "call_1"}},
     {{"role": "assistant", "content": "[]"}}
   ]
 }}
@@ -548,6 +602,27 @@ def _validate(obj: dict, tool_names: set[str], mode: str, spec: dict) -> str | N
             return "stop_loop needs at least two tool-call attempts before stopping"
         if sigs[0] == sigs[1]:
             return "stop_loop first two tool calls are identical (must differ)"
+
+    elif mode == "recovery":
+        # Acts first (no narration before the first call), recovers autonomously
+        # after an error, and stops cleanly with [].
+        if talk_turn_before_call:
+            return "recovery must act first, not narrate before the first tool call"
+        if last.get("role") != "assistant" or str(last.get("content", "")).strip() != "[]":
+            return "recovery final assistant message must be content '[]'"
+        sigs = _call_signatures(msgs)
+        if len(sigs) < 2:
+            return "recovery needs >=2 tool calls (failed attempt then corrected)"
+        if sigs[0] == sigs[1]:
+            return "recovery first two tool calls are identical (corrected call must differ)"
+        err_re = re.compile(r"error|cannot|invalid|no such|not found|failed|missing|must be", re.I)
+        tool_msgs = [m for m in msgs if m.get("role") == "tool"]
+        if not any(err_re.search(str(m.get("content", ""))) for m in tool_msgs):
+            return "recovery has no error tool result to recover from"
+        if tool_msgs and err_re.search(str(tool_msgs[-1].get("content", ""))):
+            return "recovery final tool result is still an error (did not recover)"
+        if arg_dicts and not arg_dicts[-1]:
+            return "recovery final tool call has empty arguments"
     return None
 
 
@@ -565,6 +640,10 @@ _JUDGE_BEHAVIOUR = {
     "abstain": ("The FIRST user request genuinely cannot be served by ANY available tool, "
                 "the assistant declines without inventing a tool, then correctly serves the "
                 "follow-up that a tool DOES cover. The decline is not premature for a doable task."),
+    "recovery": ("After the first tool call returns an error, the assistant corrects itself and "
+                 "calls the tool again with genuinely fixed arguments WITHOUT asking the user, "
+                 "then succeeds and stops with []. It never narrates, never gives up, and the "
+                 "corrected call truly differs from and fixes the first."),
 }
 
 

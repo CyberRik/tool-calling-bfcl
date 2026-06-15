@@ -173,5 +173,79 @@ All numbers above are reproducible read-only from the eval outputs and blend.
   multi-turn subsets against this run.
 
 ---
+
+## 9. Implementation status (2026-06-15)
+
+| Piece | Status |
+|---|---|
+| Audit + root cause | ✅ this doc |
+| Eval config (step-800) | ✅ `configs/eval_exp5_step800_bfcl.yaml` |
+| A1 — teacher `recovery` mode | ✅ code in `synthetic_data_gen/generate_synthetic_multiturn.py` (compiles; validator + few-shot verified; existing modes intact). ⏳ teacher run deferred (GPU). |
+| A2 — `recovery_multistep` (executor-grounded) | ✅ `synthetic_data_gen/generate_recovery_multistep.py` — CPU-verified: 200 ex, invariants 100%, preprocesses into XLAM training format. |
+| EXP6 train config | ✅ `configs/train_exp6_recovery.yaml` (warm-start from step-800 merged; `max_steps:400` cheap-validation) |
+| EXP6 eval config | ✅ `configs/eval_exp6_recovery_bfcl.yaml` |
+| Blend / train / eval runs | ⏳ deferred — need GPU |
+
+Note: the EXP5 training process **died at step ~876 on 2026-06-14** (no process,
+`nohup.out` frozen, GPU idle). `checkpoint-800` is the last saved checkpoint and
+the warm-start base for EXP6.
+
+## 10. Commands (validate-cheap-first; run later)
+
+GPU steps need: `source .venv/bin/activate` (parent venv — ninja on PATH),
+`export PATH=/usr/local/cuda/bin:$PATH HF_HUB_OFFLINE=1`. **Use
+`--gpu-memory-utilization 0.80`** everywhere (only ~99 GB of 119.6 GB free; 0.90
+fails engine init).
+
+```bash
+# 0. Merge EXP5 step-800 -> warm-start base (CPU, safe anytime)
+CUDA_VISIBLE_DEVICES="" PYTHONPATH=src python scripts/merge_adapter.py \
+  /home/team-a/Desktop/qwen3 \
+  outputs/checkpoints/exp5_unsloth_nf4/checkpoint-800 \
+  outputs/merged_exp5_unsloth_nf4_step800
+
+# 1a. A2 recovery_multistep (CPU)
+python synthetic_data_gen/generate_recovery_multistep.py \
+  --num-examples 2500 --seed 42 \
+  --output data/train/raw/synthetic_recovery_multistep.jsonl
+
+# 1b. A1 recovery (GPU teacher)
+python synthetic_data_gen/generate_synthetic_multiturn.py \
+  --mode recovery --num-examples 3000 --enforce-eager --judge \
+  --gpu-memory-utilization 0.80 \
+  --output data/train/raw/synthetic_recovery_arg.jsonl
+
+# 2. Stage a raw dir with ONLY the files to blend (this is how we CUT stop_loop
+#    & abstain), then blend with a single-turn-protective base + 8192 pre-pass.
+mkdir -p data/train/raw_exp6 && cp \
+  data/train/raw/synthetic_recovery_multistep.jsonl \
+  data/train/raw/synthetic_recovery_arg.jsonl \
+  data/train/raw/synthetic_multiturn_clarify.jsonl   data/train/raw_exp6/
+python scripts/build_synthetic_blend.py \
+  --base data/train/processed/exp4_40k_merged.jsonl \
+  --raw-dir data/train/raw_exp6 \
+  --output data/train/processed/exp6_recovery_blend.jsonl --seed 42
+python scripts/prepare_exp5_blend.py \
+  --in  data/train/processed/exp6_recovery_blend.jsonl \
+  --out data/train/processed/exp6_recovery_blend_8192safe.jsonl \
+  --model Qwen/Qwen3-8B --max-seq-length 8192
+python scripts/validate_exp5_blend.py --in data/train/processed/exp6_recovery_blend_8192safe.jsonl
+
+# 3. Cheap-validation continue-train (warm-start from step-800 merged)
+python scripts/train.py -c configs/train_exp6_recovery.yaml --resume none
+
+# 4. Merge EXP6 adapter, then eval BFCL (base = the step-800 merged warm-start)
+CUDA_VISIBLE_DEVICES="" PYTHONPATH=src python scripts/merge_adapter.py \
+  outputs/merged_exp5_unsloth_nf4_step800 \
+  outputs/checkpoints/exp6_recovery/<checkpoint-N> \
+  outputs/merged_exp6_recovery
+PYTHONPATH=src python scripts/eval_bfcl.py -c configs/eval_exp6_recovery_bfcl.yaml
+```
+
+After step 2, re-run the recovery-after-error probe (§8) on
+`exp6_recovery_blend.jsonl` — target ≥70% corrected-call (baseline 26%).
+
+---
 *Related: `docs/phase2_checklist.md`, `docs/HANDOFF_README.md`,
-`docs/FAILURE_TAXONOMY.md`, and the eval config `configs/eval_exp5_step800_bfcl.yaml`.*
+`docs/SYNTHETIC_DATA.md`, `docs/FAILURE_TAXONOMY.md`, and the eval config
+`configs/eval_exp5_step800_bfcl.yaml`.*
