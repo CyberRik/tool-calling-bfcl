@@ -1,0 +1,18 @@
+{
+  "input": "data\\train\\processed\\exp5_blend_v3_moderate.jsonl",
+  "output": "data\\train\\processed\\exp5_blend_v3_moderate_8192safe.jsonl",
+  "model": "Qwen/Qwen3-8B",
+  "max_seq_length": 8192,
+  "rows_in": 43500,
+  "rows_written": 43486,
+  "kept_untouched": 41939,
+  "turn_truncated": 1547,
+  "dropped_cannot_fit": 14,
+  "retention_pct": 99.968,
+  "truncated_by_source": {
+    "source_dataset=toolmind": 1547
+  },
+  "dropped_by_source": {
+    "source_dataset=toolmind": 14
+  }
+}
