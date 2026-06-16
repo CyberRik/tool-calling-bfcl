@@ -85,7 +85,7 @@ train:
   group_by_length: true               # *** THE throughput lever *** MEASURED 2.12x on the real path (clean full-pass A/B 2026-06-15: identical 256 rows, off=847.7s vs on=399.8s -> ~90h -> ~42h/epoch). Length-homogeneous batches are ~2x more efficient than mixed long+short, even with Unsloth padding-free auto-on. Reorders examples only (never concatenates) -> response-only masking unaffected. The config's old "no effect" comment was measured-FALSE.
   logging_steps: 10
   save_strategy: steps
-  save_steps: 200
+  save_steps: 100
   save_total_limit: 3
   eval_strategy: steps                # light monitoring; BFCL/TauBench is the real eval
   eval_steps: 500
