@@ -24,7 +24,8 @@ IMAGE="${IMAGE:-toolcall-unsloth:latest}"
 CONTAINER_NAME="${CONTAINER_NAME:-exp5_full}"
 MODEL_HOST_PATH="${MODEL_HOST_PATH:-/home/team-a/Desktop/qwen3}"
 CONFIG="${CONFIG:-configs/train_exp5_unsloth.yaml}"
-DATA_FILE="data/train/processed/exp5_blend_8192safe.jsonl"
+# EXP5_1 v3 "moderate" blend (matches train_file in train_exp5_unsloth.yaml).
+DATA_FILE="data/train/processed/exp5_blend_v3_moderate_8192safe.jsonl"
 HF_TOKEN_FILE="${HF_TOKEN_FILE:-$HOME/.cache/huggingface/token}"
 
 die() { echo "ERROR: $*" >&2; exit 1; }

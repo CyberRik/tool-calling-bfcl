@@ -11,8 +11,8 @@
 
 extends: train_exp5_unsloth.yaml
 
-run_name: exp5_unsloth_sanity20
-output_subdir: exp5_unsloth_sanity20
+run_name: exp5_1_unsloth_sanity20
+output_subdir: exp5_1_unsloth_sanity20
 
 train:
   max_steps: 20

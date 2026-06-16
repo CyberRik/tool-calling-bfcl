@@ -1,0 +1,117 @@
+{
+  "recipe": "v3_moderate_stratified",
+  "seed": 42,
+  "sources": {
+    "exp4_base": {
+      "available": 30000,
+      "taken": 20000
+    },
+    "toolmind": {
+      "available": 20000,
+      "taken": 20000
+    },
+    "clarify": {
+      "available": 3984,
+      "taken": 2000
+    },
+    "abstain": {
+      "available": 2925,
+      "taken": 1500
+    }
+  },
+  "total_rows": 43500,
+  "output": "data\\train\\processed\\exp5_blend_v3_moderate.jsonl",
+  "stratified_downsample_report": {
+    "exp4_base": {
+      "final=single|calls=2|multi=1": {
+        "available": 40,
+        "taken": 27,
+        "orig_pct": 0.13,
+        "taken_pct": 0.14
+      },
+      "final=text|calls=1|multi=1": {
+        "available": 51,
+        "taken": 34,
+        "orig_pct": 0.17,
+        "taken_pct": 0.17
+      },
+      "final=text|calls=2|multi=1": {
+        "available": 169,
+        "taken": 113,
+        "orig_pct": 0.56,
+        "taken_pct": 0.56
+      },
+      "final=parallel|calls=3-4|multi=1": {
+        "available": 7,
+        "taken": 5,
+        "orig_pct": 0.02,
+        "taken_pct": 0.03
+      },
+      "final=text|calls=3-4|multi=1": {
+        "available": 24,
+        "taken": 16,
+        "orig_pct": 0.08,
+        "taken_pct": 0.08
+      },
+      "final=single|calls=3-4|multi=1": {
+        "available": 13,
+        "taken": 8,
+        "orig_pct": 0.04,
+        "taken_pct": 0.04
+      },
+      "final=text|calls=0|multi=0": {
+        "available": 852,
+        "taken": 568,
+        "orig_pct": 2.84,
+        "taken_pct": 2.84
+      },
+      "final=single|calls=1|multi=0": {
+        "available": 10222,
+        "taken": 6815,
+        "orig_pct": 34.07,
+        "taken_pct": 34.08
+      },
+      "final=parallel|calls=2|multi=0": {
+        "available": 14278,
+        "taken": 9518,
+        "orig_pct": 47.59,
+        "taken_pct": 47.59
+      },
+      "final=parallel|calls=3-4|multi=0": {
+        "available": 4053,
+        "taken": 2702,
+        "orig_pct": 13.51,
+        "taken_pct": 13.51
+      },
+      "final=parallel|calls=5+|multi=0": {
+        "available": 291,
+        "taken": 194,
+        "orig_pct": 0.97,
+        "taken_pct": 0.97
+      }
+    },
+    "clarify": {
+      "uturns=2": {
+        "available": 3952,
+        "taken": 1984,
+        "orig_pct": 99.2,
+        "taken_pct": 99.2
+      },
+      "uturns=3": {
+        "available": 32,
+        "taken": 16,
+        "orig_pct": 0.8,
+        "taken_pct": 0.8
+      }
+    },
+    "abstain": {
+      "uturns=2": {
+        "available": 2925,
+        "taken": 1500,
+        "orig_pct": 100.0,
+        "taken_pct": 100.0
+      }
+    }
+  },
+  "notes": "Stratified base downsample preserves BFCL behavior shares (esp. ~3.7% text/abstain target, ~1% multi-turn). 100% recovery gold in TM, no stoploop. All rows tagged source_dataset."
+}

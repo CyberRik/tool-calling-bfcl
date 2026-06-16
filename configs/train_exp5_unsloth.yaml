@@ -1,5 +1,9 @@
 # =============================================================================
-# train_exp5_unsloth.yaml — EXP5 production: Unsloth NF4 QLoRA (Qwen3-8B)
+# train_exp5_unsloth.yaml — EXP5_1 production: Unsloth NF4 QLoRA (Qwen3-8B)
+# (EXP5_1 = the v3 "moderate" re-run on the stratified 20k-ToolMind-recovery
+#  blend; outputs are namespaced exp5_1_* so they never overwrite the original
+#  EXP5 checkpoints at outputs/checkpoints/exp5_unsloth_nf4. Filename kept as
+#  train_exp5_unsloth.yaml so the launch/extends chain stays intact.)
 # =============================================================================
 # Single production training path after the FP8/TE retirement.
 # Engine = unsloth -> scripts/train.py dispatches to
@@ -23,8 +27,8 @@ extends: train_common.yaml
 
 engine: unsloth                       # routes to unsloth_trainer.run_training
 
-run_name: exp5_unsloth_nf4_qlora
-output_subdir: exp5_unsloth_nf4
+run_name: exp5_1_unsloth_nf4_qlora
+output_subdir: exp5_1_unsloth_nf4
 
 model:
   # OPTION B: base Qwen3-8B, NF4 applied at load by FastLanguageModel.
@@ -81,7 +85,7 @@ train:
   group_by_length: true               # *** THE throughput lever *** MEASURED 2.12x on the real path (clean full-pass A/B 2026-06-15: identical 256 rows, off=847.7s vs on=399.8s -> ~90h -> ~42h/epoch). Length-homogeneous batches are ~2x more efficient than mixed long+short, even with Unsloth padding-free auto-on. Reorders examples only (never concatenates) -> response-only masking unaffected. The config's old "no effect" comment was measured-FALSE.
   logging_steps: 10
   save_strategy: steps
-  save_steps: 200
+  save_steps: 100
   save_total_limit: 3
   eval_strategy: steps                # light monitoring; BFCL/TauBench is the real eval
   eval_steps: 500
@@ -89,9 +93,12 @@ train:
   overfit_single_batch: false
 
 data:
-  # Overlong-SAFE blend produced by scripts/prepare_exp5_blend.py.
-  # (30k base + 10k ToolMind + Clarify 4k + StopLoop 3.5k + Abstain 2.5k.)
-  train_file: data/train/processed/exp5_blend_8192safe.jsonl
+  # Overlong-SAFE v3 "moderate" blend produced by scripts/build_v3_blend.py
+  # (stratified) + scripts/prepare_exp5_blend.py (turn-aware 8192 cap).
+  # base 20k (stratified, BFCL shares preserved) + ToolMind-recovery 20k
+  # (14,245 gold + 5,755 deep, 0 poison) + clarify 2k + abstain 1.5k, no stoploop.
+  # 43,500 -> 43,486 after 8192 pre-pass (1,547 TM turn-truncated, 14 TM dropped).
+  train_file: data/train/processed/exp5_blend_v3_moderate_8192safe.jsonl
   val_fraction: 0.03
   split_seed: 1234
   max_val_examples: 200
@@ -99,4 +106,4 @@ data:
 tracking:
   use_wandb: true
   project: toolcall_lm
-  tags: ["exp5", "unsloth", "nf4-qlora", "qwen3-8b", "seq8192"]
+  tags: ["exp5_1", "unsloth", "nf4-qlora", "qwen3-8b", "seq8192", "v3-moderate", "tm-recovery-20k"]
