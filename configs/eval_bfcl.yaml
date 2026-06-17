@@ -14,7 +14,7 @@ eval:
   bfcl_model_name: "Qwen/Qwen3-8B"
   # Path to the fine-tuned adapter (or merged model). Set via TOOLCALL_LM_ADAPTER
   # env var or point directly at the checkpoint directory.
-  local_model_path: "outputs/checkpoints/blended_exp2/final"
+  local_model_path: "outputs/exp5_1_merged"
   
 
   # Backend: "local" runs the model in-process via vllm; "openai"
@@ -43,7 +43,7 @@ eval:
 
   # Generation knobs for evaluation. Greedy is required for BFCL fairness.
   temperature: 0
-  max_tokens: 512
+  # max_tokens: 512
 
   # When backend == openai
   api_base: http://127.0.0.1:8000/v1
@@ -57,4 +57,4 @@ eval:
   metrics_subdir: na
   gpu_memory_utilization: 0.8
   # If true, after the BFCL run we automatically run failure analysis.
-  run_failure_analysis: false
+  run_failure_analysis: true
