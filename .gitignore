@@ -18,6 +18,7 @@ checkpoints/
 wandb/
 *.log
 *.jsonl
+*.zip
 tests/
 unsloth_compiled_cache/
 
