@@ -8,11 +8,13 @@
 
 Measured from EXP5_1 BFCL eval logs (`outputs/exp5_1_merged`, bf16, quantization=None — quant ruled out):
 
-| signal (multi_turn_base, 200 traj) | Baseline (34%) | EXP3 (28%) | EXP5_1 (11%) |
-|---|---|---|---|
-| post-error corrective-call rate | 88.5% | 83.9% | 89.6% |
-| prose / narration rate | 35.0% | 28.2% | 32.4% |
-| **identical-repeat loop rate** (post-error call == failing call) | **28.6%** | 78.5% | **80.0%** |
+
+| signal (multi_turn_base, 200 traj)                               | Baseline (34%) | EXP3 (28%) | EXP5_1 (26%) |
+| ---------------------------------------------------------------- | -------------- | ---------- | ------------ |
+| post-error corrective-call rate                                  | 88.5%          | 83.9%      | 89.6%        |
+| prose / narration rate                                           | 35.0%          | 28.2%      | 32.4%        |
+| **identical-repeat loop rate** (post-error call == failing call) | **28.6%**      | 78.5%      | **80.0%**    |
+
 
 The model is **not** abstaining (prose flat) and **not** failing to act (corrective-call rate flat). The single signal that tracks the score collapse is **error-blind perseveration**: after a tool error, the fine-tuned model re-emits the *identical* failing call ~80% of the time (vs 29% baseline). Concrete: `multi_turn_base_4` re-issues `[cd(folder="tmp"), ls(a=True)]` 21× to the step cap, reading `cd: 'tmp': No such file or directory` every step.
 
@@ -25,6 +27,7 @@ APIGen-MT-5k audit (see [[project_multiturn_perseveration_rootcause]]): only 2.8
 The data above is correlational (loop rate ↔ score across runs). Before building data, run a **training-free causal probe** that manipulates only the error observation and measures whether the model's next call responds to it.
 
 ### Experiment P1 — Counterfactual observation intervention (training-free, decisive)
+
 Take N looping contexts from EXP5_1 logs (the step just before a repeat). Re-generate the next call under 4 context variants that differ **only** in the tool-observation content:
 
 - **A. real-error** — the actual error string (control = reproduce the loop)
@@ -35,6 +38,7 @@ Take N looping contexts from EXP5_1 logs (the step just before a repeat). Re-gen
 Metric: distribution of the next emitted call across A/B/C/D, and exact-repeat rate vs variant A.
 
 Interpretation (pre-registered):
+
 - Next call **invariant** across A/B/C/D → model ignores observations → **error-blind; correction-data is the right lever.** (expected)
 - Next call **changes on C (fix-hint) but not A** → model can read observations but cannot *infer* the fix from a bare error → needs reasoning-over-error data, not just exposure.
 - Next call **changes appropriately on B (success)** → state-tracking intact; failure is specifically error-response. Narrows the fix.
@@ -42,6 +46,7 @@ Interpretation (pre-registered):
 **Falsification:** if the model already self-corrects on A in the probe (no loop), the log-based loop rate is a harness/sampling artifact and the whole premise is wrong — stop and re-diagnose.
 
 ### Experiment P2 — Base-vs-finetuned on identical contexts (training-free)
+
 Run P1's variant A through **base Qwen3-8B** and **EXP5_1**. If base self-corrects where EXP5_1 loops on the *same* context, this localizes the regression to fine-tuning (not the prompt). Confirms the 29%→80% loop-rate delta is induced by our SFT.
 
 **Gate:** proceed to data generation only if P1 shows observation-invariance (or C-only sensitivity) AND P2 shows base > finetuned on self-correction.
@@ -60,6 +65,7 @@ Run P1's variant A through **base Qwen3-8B** and **EXP5_1**. If base self-correc
 **Contamination control (mandatory):** the only multi-turn data that exists is the 800 test entries. The generator therefore **fabricates its own scenarios** (randomized initial state + procedurally chosen actions) and never reads `question`/`ground_truth` of test entries. Initial-state *layouts* may resemble test configs but no task/answer overlap. A held-out check greps generated calls against test `ground_truth` and rejects collisions.
 
 **Procedure per example:**
+
 1. Pick an env class (MVP: `GorillaFileSystem`; extend: Ticket/Twitter/Trading/Vehicle).
 2. Build a randomized `initial_config`; instantiate via `execute_multi_turn_func_call` with a **unique `test_entry_id`** (fresh cached state).
 3. Replay 0–k valid setup calls to establish context.
@@ -71,6 +77,7 @@ Run P1's variant A through **base Qwen3-8B** and **EXP5_1**. If base self-correc
 ## 4. Schema, generation rules, quality checks, metrics
 
 ### Training example schema (JSONL)
+
 ```json
 {
   "id": "errcorr_gfs_000123",
@@ -93,6 +100,7 @@ Run P1's variant A through **base Qwen3-8B** and **EXP5_1**. If base self-correc
 ```
 
 ### Perturbation taxonomy (each must produce a REAL error on execution)
+
 - `no_such_directory` — `cd`/operate on a non-existent dir → corrected by using existing dir or `mkdir` first.
 - `no_such_file` — `cat`/`mv`/`grep` a missing file → corrected with the real filename.
 - `file_exists` — `mkdir`/`touch` a name that exists → corrected by skipping/renaming.
@@ -103,6 +111,7 @@ Run P1's variant A through **base Qwen3-8B** and **EXP5_1**. If base self-correc
 Distribution should **mirror BFCL's eval error mix** (dominantly wrong-path / wrong-state / wrong-arg — the *self-correctable* kinds), explicitly **not** APIGen-MT's "ask the user" mix.
 
 ### Quality checks (generator rejects on any failure)
+
 1. **error_verified** — injected call's result matches an error pattern and is non-empty.
 2. **correction_verified** — corrected call's result is non-error.
 3. **differs** — corrected call ≠ wrong call (the core supervision signal; reject identical).
@@ -113,8 +122,10 @@ Distribution should **mirror BFCL's eval error mix** (dominantly wrong-path / wr
 8. **format** — corrected call parses as `[func(...)]`.
 
 ### Evaluation metrics (the diagnostic dashboard — compute from eval logs)
+
 Primary (slow): BFCL `multi_turn_{base,miss_func,miss_param,long_context}` accuracy.
 Leading indicators (fast, per-eval-log, implemented in `eval_recovery_metrics.py`):
+
 - **identical-repeat loop rate** — target ↓ from 80% toward ≤30% (baseline level).
 - **post-error edit distance** — target ↑ (model changes the call).
 - **mean steps-per-turn** — target ↓ (loops inflate it; cap is 20).
@@ -133,7 +144,9 @@ Leading indicators (fast, per-eval-log, implemented in `eval_recovery_metrics.py
 **Do not** scale data, add APIGen-MT, or launch a full epoch until P1+P2 pass and the 50-entry diagnostic shows movement.
 
 ## Implementation artifacts
+
 - `scripts/gen_error_correction.py` — BFCL-native generator (CPU, real execution, quality-gated).
 - `scripts/eval_recovery_metrics.py` — loop-rate / edit-distance / recovery diagnostic over BFCL result JSONs.
 - `scripts/probe_error_blindness.py` — P1/P2 counterfactual observation probe (run when GPU free).
 - `data/synth/error_correction/` — generated JSONL + `report.json`.
+
