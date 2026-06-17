@@ -43,7 +43,7 @@ eval:
 
   # Generation knobs for evaluation. Greedy is required for BFCL fairness.
   temperature: 0
-  max_tokens: 512
+  # max_tokens: 512
 
   # When backend == openai
   api_base: http://127.0.0.1:8000/v1
@@ -57,4 +57,4 @@ eval:
   metrics_subdir: na
   gpu_memory_utilization: 0.8
   # If true, after the BFCL run we automatically run failure analysis.
-  run_failure_analysis: false
+  run_failure_analysis: true

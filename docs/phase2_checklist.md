@@ -3,7 +3,33 @@
 > Living scratchpad for in-flight ideas. Status legend:
 > `[ ]` todo · `[~]` in progress · `[x]` done · `[?]` needs decision/spike
 
-_Last updated: 2026-06-15_
+_Last updated: 2026-06-17_
+
+> **2026-06-17 — MEASURE BEFORE ADDING MORE MT DATA (external diagnostic protocol, to try).**
+> Strong Reddit advice that converges with our EXP5 audit. All-or-nothing scoring hides
+> per-step accuracy (p^5: ~80% step acc → ~33% trajectory success), so 22% may be a
+> not-terrible policy that compounds. Do these IN ORDER before any more synthetic data / RL:
+>
+> - [ ] **Gold-history step-level eval — HIGHEST VALUE, do first.** For each BFCL MT sample,
+>       teacher-force the *correct* prior turns + tool results and score ONLY the next assistant
+>       action. Separates bad-next-action-policy from exposure-bias/compounding. Our 26/40/34
+>       post-error numbers are rollout+training-label based (confounded) — this is the clean
+>       separator. Extends existing per-step failure-taxonomy plumbing. **This decides RL-vs-not.**
+> - [ ] **Serialization parity audit.** We only ruled out format via SINGLE-turn AST (92–97%),
+>       which never exercises the MT trace shape. Diff byte-for-byte how prior tool calls /
+>       tool-result role / raw `{"error":...}` dicts are serialized in our training traces vs how
+>       BFCL presents them at eval. Plausibly causal — audit says the model never learned to read
+>       the raw error dict → corrective action.
+> - [ ] **MT-only ablation** (no xLAM, low LR, small adapter, eval MT only). Can't recover
+>       baseline (~32%) → it's a format/label bug. Recovers → it's mix/forgetting → fix with
+>       base-behavior replay or KL-reg, NOT more synthetic data.
+> - [ ] **Recovery = noisy-history / DAgger labels** (wrong args / tool error / still-missing param /
+>       already-attempted call → desired next action labeled). = our EXP6 build
+>       (corrective-next-action-only), BUILT but not yet trained. Gate clarify/abstain (they
+>       reinforce give-up).
+> - [ ] **RL/preference ONLY after the gold-history eval:** high step-acc + bad rollout → exposure
+>       bias / recovery training; low step-acc → fix serialization/data first (RL would just paper
+>       over it).
 
 > **2026-06-15 — EXP5 step-800 BFCL audit landed → `docs/EXP5_MULTITURN_AUDIT.md`.**
 > Multi-turn STILL ~10–22% (base 22 / miss_func 12 / miss_param 10.5 / long_ctx 15);
