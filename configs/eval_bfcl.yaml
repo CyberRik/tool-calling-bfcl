@@ -42,24 +42,19 @@ eval:
     # - memory
 
   # Generation knobs for evaluation. Greedy is required for BFCL fairness.
-  # Note: bfcl generate has no --max-tokens flag; token budget is bfcl-internal.
   temperature: 0
+  max_tokens: 512
 
   # When backend == openai
   api_base: http://127.0.0.1:8000/v1
   api_key: dummy             # our FastAPI server ignores this
 
-  # Adapter to load when backend == local. Uses bfcl's native --enable-lora /
-  # --lora-modules flags so no model merge is needed before eval.
+  # Adapter to load when backend == local. Same semantics as inference.yaml.
   adapter_path: null
-  # LoRA rank must match the rank used during training (e.g. 16, 32, 64).
-  # Only used when adapter_path is set.
-  lora_rank: null
 
   # Where BFCL writes per-category result files.
   results_subdir: na
   metrics_subdir: na
-  # bfcl default is 0.9; 0.92 gives vLLM more KV-cache blocks → higher batch concurrency.
-  gpu_memory_utilization: 0.92
+  gpu_memory_utilization: 0.8
   # If true, after the BFCL run we automatically run failure analysis.
   run_failure_analysis: false

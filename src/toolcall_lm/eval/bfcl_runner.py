@@ -104,7 +104,6 @@ def _build_generate_cmd(cfg: DotDict, results_dir: Path) -> list[str]:
         "--result-dir", str(results_dir),
         "--temperature", str(cfg.eval.temperature),
         "--num-threads", "32",
-        "--allow-overwrite",
     ]
     if cfg.eval.get("local_model_path"):
         # Must be an absolute path — bfcl spawns vLLM as a child subprocess
@@ -117,17 +116,9 @@ def _build_generate_cmd(cfg: DotDict, results_dir: Path) -> list[str]:
     if cfg.eval.backend == "local":
         # bfcl-eval supports HF models natively via the "OSS" handler family.
         cmd += ["--backend", "vllm"]
-        adapter = cfg.eval.get("adapter_path")
-        if adapter:
-            # Use bfcl's native vLLM LoRA support instead of the custom env-var hack.
-            adapter_abs = str(resolve_path(adapter))
-            cmd += [
-                "--enable-lora",
-                "--lora-modules", f'{cfg.eval.bfcl_model_name}="{adapter_abs}"',
-            ]
-            lora_rank = cfg.eval.get("lora_rank")
-            if lora_rank:
-                cmd += ["--max-lora-rank", str(lora_rank)]
+        if cfg.eval.adapter_path:
+            # Custom flag we set so the local handler can load our adapter.
+            os.environ["TOOLCALL_LM_ADAPTER"] = str(cfg.eval.adapter_path)
     elif cfg.eval.backend == "openai":
         cmd += ["--backend", "openai"]
     else:
