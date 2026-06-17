@@ -14,7 +14,7 @@ eval:
   bfcl_model_name: "Qwen/Qwen3-8B"
   # Path to the fine-tuned adapter (or merged model). Set via TOOLCALL_LM_ADAPTER
   # env var or point directly at the checkpoint directory.
-  local_model_path: "outputs/checkpoints/blended_exp2/final"
+  local_model_path: "outputs/exp5_1_merged"
   
 
   # Backend: "local" runs the model in-process via vllm; "openai"
