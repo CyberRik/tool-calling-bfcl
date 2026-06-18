@@ -156,13 +156,17 @@ def _start_server(model_path: Path, port: int) -> subprocess.Popen:
         "--port", str(port),
         "--dtype", "auto",
         "--max-model-len", "8192",
-        "--gpu-memory-utilization", "0.85",
+        "--gpu-memory-utilization", "0.70",
         "--trust-remote-code",
         # TauBench's tool-calling agent sends tool_choice="auto"; vLLM's
         # OpenAI server only honors that when tool parsing is enabled.
         # The merged model emits Hermes-style <tool_call> JSON (Qwen3).
         "--enable-auto-tool-choice",
-        "--tool-call-parser", "hermes",
+        # Model emits pythonic [func(arg=val)] calls (XLAM/BFCL format), not Hermes
+        # <tool_call> JSON. Use the pythonic tool parser + qwen3 reasoning parser to
+        # strip the empty <think> block so the call is detected. (2026-06-18)
+        "--tool-call-parser", "pythonic",
+        "--reasoning-parser", "qwen3",
     ]
     log.info("Starting vLLM server: %s", " ".join(cmd))
     return subprocess.Popen(cmd, cwd=str(REPO_ROOT))
