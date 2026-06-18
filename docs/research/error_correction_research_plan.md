@@ -1,8 +1,31 @@
 # Error-Conditioned Correction: Research Plan
 
-**Date:** 2026-06-17
-**Status:** active — diagnosis confirmed, pipeline implemented, training NOT yet started
+**Date:** 2026-06-17 (P1/P2 run 2026-06-18)
+**Status:** active — diagnosis CAUSALLY CONFIRMED (P1+P2 gate PASSED), pipeline implemented, training experiment is next
 **Owner:** ToolCallLM / BFCL multi-turn track
+
+## RESULTS — P1/P2 causal probe (2026-06-18): GATE PASSED
+
+Ran `scripts/probe_error_blindness.py` over 60 looping contexts from EXP5_1's `multi_turn_base` log. Both models scored on the **extracted** call (strip `<think>`, 1024 tokens) so a thinking base model and a non-thinking finetune are compared on equal footing — this corrected an initial confound where base's thinking trace trivially "never repeated".
+
+Exact-repeat rate of the failing call, by observation variant (identical contexts, identical code path):
+
+| variant (only the tool observation differs) | **base Qwen3-8B** | **EXP5_1** |
+| --- | --- | --- |
+| A real-error | **1.7%** | **63.3%** |
+| B success | 11.7% | 68.3% |
+| C error+fix-hint | 0.0% | 100% |
+| D neutral `{}` | 18.3% | 98.3% |
+| changed-vs-A (B/C/D) | 88–90% | 37–68% |
+
+**Interpretation (decisive):**
+- **P2 — regression is SFT-induced.** On the *same* contexts where EXP5_1 re-emits the identical failing call 63%, base does so only 1.7%. The base model self-corrects; our fine-tuning destroyed that. Not a base-capability limit, not the prompt, not the harness.
+- **P1 — EXP5_1 is error-blind in the corrective sense.** No observation variant pulls its repeat rate below the real-error baseline; handing it an explicit fix-hint makes it *worse* (100% repeat). Base shows the correct shape — repeats *more* under neutral `{}` (18%) than under a real error (1.7%), i.e. it conditions its next call on the error.
+- Gate condition (P1 observation-non-correction AND P2 base ≫ finetuned) is **met**. Proceed to the smallest training experiment (§5).
+
+**Caveat (no over-promising):** base perseverates at ~2% yet still scores only ~34% on `multi_turn_base` — so removing perseveration is expected to *recover lost ground* (toward base level), not by itself exceed it. The residual gap is broader multi-turn competence (state tracking), a separate axis.
+
+**Direction update (2026-06-18):** primary benchmark is now **τ-bench** (general-use objective), with BFCL loop-rate demoted to a fast diagnostic. τ-bench is held out — do **not** train on APIGen-MT or any airline/retail data (it is τ-bench's own env). Correction data must be diverse/env-disjoint (BFCL envs + ToolMind-recovery). τ-bench harness had a format confound (model emits pythonic `[func(...)]`, runner used the `hermes` parser → ~0 score); fixed `taubench_runner.py` to `--tool-call-parser pythonic --reasoning-parser qwen3` to get an honest baseline. Tool-call **format migration to native JSON `<tool_call>`** is on the roadmap (general-use).
 
 ## 0. Where this comes from (evidence, not hypothesis)
 
