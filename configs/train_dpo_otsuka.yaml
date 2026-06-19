@@ -1,0 +1,69 @@
+# =============================================================================
+# train_dpo_otsuka.yaml — DPO for the Otsuka Shokai AI Sales Copilot
+# =============================================================================
+# Aligns Qwen3-8B toward the relationship-driven, risk-aware judgment of Otsuka
+# veteran salespeople (chosen) and away from generic textbook advice (rejected).
+# Standalone from the tool-calling DPO (configs/train_dpo.yaml); reuses the same
+# trainer (src/toolcall_lm/training/dpo_trainer.py via scripts/train_dpo.py).
+#
+# PREP THE DATA FIRST (run inside the training venv so the real Qwen3 chat
+# template is applied, not the fallback):
+#   python data/otsuka_sales/build_training_split.py --model /home/team-a/Desktop/qwen3
+# THEN:
+#   python scripts/train_dpo.py --config configs/train_dpo_otsuka.yaml
+#
+# Note: 72 train pairs is a proof-of-concept size. Scale via
+# synthetic_data_gen/generate_otsuka_sales_dpo.py for a stronger reward signal.
+# =============================================================================
+
+extends: train_common.yaml
+
+run_name: dpo_otsuka_sales
+output_subdir: dpo_otsuka_sales
+
+model:
+  # Local post-trained Qwen3-8B (= Qwen/Qwen3-8B). Fresh LoRA on top; DPOTrainer
+  # uses base + disabled-adapter as the implicit reference policy.
+  name: /home/team-a/Desktop/qwen3
+  # sdpa avoids the FA4 monkeypatch used in the SFT path (isolated DPO path).
+  attn_implementation: sdpa
+
+quantization:
+  mode: none
+
+data:
+  preference_file: ./data/otsuka_sales/otsuka_sales_dpo_train.jsonl
+  preference_val_file: ./data/otsuka_sales/otsuka_sales_dpo_val.jsonl
+
+train:
+  # Small dataset → more epochs than the 10k-pair tool-calling run.
+  num_train_epochs: 3
+  learning_rate: 5.0e-5          # DPO needs a much smaller step than SFT
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.1
+  per_device_train_batch_size: 2
+  per_device_eval_batch_size: 2
+  gradient_accumulation_steps: 8 # effective batch = 16
+  bf16: true
+  fp16: false
+  torch_compile: false
+  gradient_checkpointing: true
+  optim: adamw_torch_fused
+
+  logging_steps: 2
+  eval_strategy: steps
+  eval_steps: 5
+  save_strategy: steps
+  save_steps: 10
+  save_total_limit: 3
+  load_best_model_at_end: false
+
+  # ---- DPO-specific (DPOConfig fields) ----
+  beta: 0.1                      # KL strength; raise toward 0.3 if it over-fits
+  loss_type: sigmoid             # vanilla DPO
+  max_length: 2048               # prompt+completion cap (Japanese advice is short)
+
+tracking:
+  use_wandb: true
+  project: toolcall_lm
+  tags: ["dpo", "preference", "otsuka-sales", "qwen3-8b"]
