@@ -44,3 +44,11 @@ taubench:
 
   # Generation temperature. 0 = greedy (recommended for reproducibility).
   temperature: 0.0
+
+  # Optional W&B Weave tracing. When set, every agent/user-simulator turn
+  # (routed through LiteLLM by tau_bench) is captured in the Weave trace
+  # explorer — handy for inspecting multi-turn "narrate-instead-of-act"
+  # failures. Off by default; enable per-run with:
+  #   python scripts/run_taubench_eval.py ... --weave-project toolcall_lm
+  # Requires `pip install weave` in the eval environment.
+  # weave_project: toolcall_lm

@@ -69,7 +69,7 @@ train:
   # accum is memory-free; effective batch 64 = 4 x 16 (lr 2e-4 holds).
   # See docs/research/perf_audit_dgx_spark.md. The real speed lever is
   # group_by_length (below), NOT batch/quant.
-  per_device_train_batch_size: 4
+  per_device_train_batch_size: 5
   per_device_eval_batch_size: 4        # match train; eval is forward-only
   gradient_accumulation_steps: 16     # effective batch = 4 x 16 = 64
   learning_rate: 2.0e-4               # QLoRA standard for a fresh base train

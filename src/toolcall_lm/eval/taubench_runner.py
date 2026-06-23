@@ -36,6 +36,38 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 # ---------------------------------------------------------------------------
+# Optional Weave tracing
+# ---------------------------------------------------------------------------
+
+def _maybe_init_weave(project: str | None) -> bool:
+    """Initialise W&B Weave so every tau_bench model turn is auto-traced.
+
+    tau_bench routes both the agent and the user-simulator through LiteLLM;
+    Weave's LiteLLM integration patches those calls at ``weave.init()`` time,
+    so calling this once before ``tb_run`` captures every turn's prompt,
+    response, latency, and token counts in the Weave trace explorer — useful
+    for inspecting multi-turn "narrate-instead-of-act" failures.
+
+    No-op (returns False) when ``project`` is falsy or ``weave`` is not
+    installed, so the eval path never hard-depends on Weave.
+    """
+    if not project:
+        return False
+    try:
+        import weave  # noqa: PLC0415  (optional dependency, imported lazily)
+    except ImportError:
+        log.warning(
+            "weave tracing requested (project=%s) but the 'weave' package is "
+            "not installed; continuing without tracing. `pip install weave`.",
+            project,
+        )
+        return False
+    weave.init(project)
+    log.info("Weave tracing enabled → project=%s", project)
+    return True
+
+
+# ---------------------------------------------------------------------------
 # Public entry point
 # ---------------------------------------------------------------------------
 
@@ -51,6 +83,7 @@ def run_taubench(
     user_model: str | None = None,
     user_provider: str = "openai",
     smoke_test: bool = False,
+    weave_project: str | None = None,
 ) -> dict:
     """Run TauBench against a merged ToolCallLM checkpoint.
 
@@ -65,6 +98,9 @@ def run_taubench(
         user_model: Model name for user simulator (defaults to same as agent).
         user_provider: LiteLLM provider for user simulator.
         smoke_test: If True, run only task 0 on retail.
+        weave_project: If set, enable W&B Weave tracing under this project so
+            every agent/user-simulator turn is captured. No-op if weave is not
+            installed.
 
     Returns:
         Summary dict with per-domain scores and aggregate pass^k.
@@ -84,6 +120,9 @@ def run_taubench(
 
     output_dir_path = _resolve_output_dir(output_dir)
     output_dir_path.mkdir(parents=True, exist_ok=True)
+
+    # Patch LiteLLM for tracing before any tau_bench / LiteLLM call is made.
+    _maybe_init_weave(weave_project)
 
     server_proc = _start_server(model_path, port)
     try:

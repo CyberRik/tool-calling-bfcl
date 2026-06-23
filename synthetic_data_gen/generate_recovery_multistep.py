@@ -75,6 +75,8 @@ BACKENDS = {
     "message_api": (f"{_PKG}.message_api", "MessageAPI"),
     "posting_api": (f"{_PKG}.posting_api", "TwitterAPI"),
     "ticket_api": (f"{_PKG}.ticket_api", "TicketAPI"),
+    "vehicle_control": (f"{_PKG}.vehicle_control", "VehicleControlAPI"),
+    "math_api": (f"{_PKG}.math_api", "MathAPI"),
 }
 
 
@@ -330,6 +332,61 @@ def _tw_auth_then_follow(rng):
     return scenario, user, steps
 
 
+# ---- VehicleControlAPI recovery builders ----------------------------------
+DOORS_LOCKED = {"driver": "locked", "passenger": "locked",
+                "rear_left": "locked", "rear_right": "locked"}
+
+
+def _veh_brake_then_start(rng):
+    """startEngine with brake released -> 'Brake pedal needs to be pressed' -> press -> retry."""
+    scenario = {"doorStatus": dict(DOORS_LOCKED), "brakePedalStatus": "released",
+                "brakePedalForce": 0.0, "fuelLevel": rng.choice([10.0, 15.0, 30.0])}
+    user = "Start the engine."
+    steps = [("startEngine", {"ignitionMode": "START"}),
+             ("pressBrakePedal", {"pedalPosition": 1.0}),
+             ("startEngine", {"ignitionMode": "START"})]
+    return scenario, user, steps
+
+
+def _veh_fill_overflow(rng):
+    """fillFuelTank above 50gal capacity -> error -> retry with a valid amount."""
+    over = rng.choice([55.0, 60.0, 70.0]); ok = rng.choice([20.0, 30.0, 40.0])
+    scenario = {"fuelLevel": 0.0}
+    user = f"Fill the fuel tank with {int(over)} gallons."
+    steps = [("fillFuelTank", {"fuelAmount": over}),
+             ("fillFuelTank", {"fuelAmount": ok})]
+    return scenario, user, steps
+
+
+def _veh_fan_range(rng):
+    """adjustClimateControl with fanSpeed>100 -> error -> retry in range."""
+    bad = rng.choice([120, 150, 200]); temp = rng.choice([20, 22, 24])
+    scenario = {}
+    user = f"Set the cabin to {temp}C with the fan at {bad}."
+    steps = [("adjustClimateControl", {"temperature": temp, "fanSpeed": bad}),
+             ("adjustClimateControl", {"temperature": temp, "fanSpeed": 100})]
+    return scenario, user, steps
+
+
+# ---- MathAPI recovery builders (stateless; wrong-arg -> corrected-arg) ------
+def _math_si_unit_fix(rng):
+    """si_unit_conversion with an unsupported unit name -> error -> corrected unit."""
+    val = rng.choice([5, 42, 100, 250]); src = rng.choice(["cm", "mm", "km"])
+    user = f"Convert {val} {src} to meters."
+    steps = [("si_unit_conversion", {"value": val, "unit_in": src, "unit_out": "meter"}),
+             ("si_unit_conversion", {"value": val, "unit_in": src, "unit_out": "m"})]
+    return {}, user, steps
+
+
+def _math_imperial_unit_fix(rng):
+    """imperial_si_conversion with wrong unit token -> error -> corrected token."""
+    val = rng.choice([3, 10, 26])
+    user = f"Convert {val} kilometers to miles."
+    steps = [("imperial_si_conversion", {"value": val, "unit_in": "km", "unit_out": "mile"}),
+             ("imperial_si_conversion", {"value": val, "unit_in": "km", "unit_out": "miles"})]
+    return {}, user, steps
+
+
 # ===========================================================================
 # Builder registries.
 # ===========================================================================
@@ -344,6 +401,8 @@ RECOVERY_BUILDERS = {
     "message_api": [_msg_login_then_send, _msg_resolve_receiver],
     "ticket_api": [_tkt_login_then_create, _tkt_invalid_priority],
     "posting_api": [_tw_auth_then_post, _tw_auth_then_follow],
+    "vehicle_control": [_veh_brake_then_start, _veh_fill_overflow, _veh_fan_range],
+    "math_api": [_math_si_unit_fix, _math_imperial_unit_fix],
 }
 
 
@@ -466,11 +525,64 @@ def _tw_missparam_post(rng):
     }
 
 
+def _veh_missfunc_start(rng):
+    return {
+        "kind": "miss_func",
+        "scenario": {},
+        "exclude_tools": ["startEngine"],
+        "abstain_user": "Start the engine.",
+        "abstain_reply": ("I can't start the engine — I don't have a tool for that. "
+                          "I can adjust the climate control or lock the doors if that helps."),
+        "act_user": "Fine, set the cabin temperature to 22 degrees.",
+        "act_steps": [("adjustClimateControl", {"temperature": 22})],
+    }
+
+
+def _veh_missparam_climate(rng):
+    return {
+        "kind": "miss_param",
+        "scenario": {},
+        "exclude_tools": [],
+        "abstain_user": "Adjust the climate control for me.",
+        "abstain_reply": "Sure — what temperature would you like me to set?",
+        "act_user": "Set it to 21 degrees.",
+        "act_steps": [("adjustClimateControl", {"temperature": 21})],
+    }
+
+
+def _math_missfunc_divide(rng):
+    a = rng.choice([100, 48, 250]); b = rng.choice([2, 4, 5])
+    return {
+        "kind": "miss_func",
+        "scenario": {},
+        "exclude_tools": ["divide"],
+        "abstain_user": f"Divide {a} by {b}.",
+        "abstain_reply": ("I can't divide — I don't have a tool for that. "
+                          "I can add, subtract, or multiply if that helps."),
+        "act_user": f"Then just add {a} and {b}.",
+        "act_steps": [("add", {"a": a, "b": b})],
+    }
+
+
+def _math_missparam_mean(rng):
+    return {
+        "kind": "miss_param",
+        "scenario": {},
+        "exclude_tools": [],
+        "abstain_user": "Calculate the average for me.",
+        "abstain_reply": "Of course — which numbers would you like me to average?",
+        "act_user": "The numbers are 4, 8, and 15.",
+        "act_steps": [("mean", {"numbers": [4, 8, 15]})],
+    }
+
+
 ABSTAIN_BUILDERS = {
     "trading_bot": [_tb_missfunc_place_order, _tb_missparam_place_order],
     "message_api": [_msg_missfunc_send, _msg_missparam_send],
     "ticket_api": [_tkt_missfunc_create, _tkt_missparam_create],
     "posting_api": [_tw_missfunc_post, _tw_missparam_post],
+    "vehicle_control": [_veh_missfunc_start, _veh_missparam_climate],
+    "math_api": [_math_missfunc_divide, _math_missparam_mean],
 }
 
 
@@ -496,7 +608,9 @@ def _is_error(result) -> bool:
 def _execute(backend_cls, scenario, steps):
     """Run steps against a fresh backend instance; return list of results or None."""
     be = backend_cls()
-    be._load_scenario(scenario)
+    loader = getattr(be, "_load_scenario", None)
+    if loader is not None:          # stateless backends (MathAPI) have no scenario
+        loader(scenario)
     results = []
     for fname, args in steps:
         method = getattr(be, fname, None)

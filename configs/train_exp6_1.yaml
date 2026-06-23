@@ -1,0 +1,54 @@
+# =============================================================================
+# train_exp6_1.yaml — EXP6_1: MULTI-TURN-HEAVY continue-train
+# =============================================================================
+# Why this exists: the from-base / exp6_full blends were single-turn-heavy (65-79%),
+# so the model optimized AST and barely saw the recovery/abstain skill. exp6_1
+# flips the ratio — 61% multi-turn skill (recovery + abstain + clarify), 39%
+# single-turn replay — and covers 7 backends (added Vehicle + Math; 19 distinct
+# error patterns vs the original 5).
+#
+# CONTINUE-TRAIN from the EXP5 step-800 merge (NOT from base): multi-turn-heavy +
+# from-base fight each other (raw base needs single-turn volume for AST). The
+# step-800 merge already banked 97% simple_python AST, so we can spend the blend
+# on the multi-turn skill and only lightly replay single-turn. Pass
+# BASE_MODEL_OVERRIDE=/workspace/outputs/merged_exp5_unsloth_nf4_step800 at launch.
+# (exp5_1_merged is an equivalent sibling — ~96.75% AST — either works.)
+#
+# Blend (data/train/processed/exp6_1_multiturn_heavy_8192safe.jsonl, 25,600 rows):
+#   recovery 9,700 (38%, 7 backends) + abstain 2,400 + clarify 2,000 + single-turn 10,000
+#
+# Launch (MUST be inside the toolcall-unsloth Docker image — native venv lacks
+# sm_121/GB10 kernels). BASE_MODEL_OVERRIDE warm-starts from the step-800 merge:
+#   HOST_PY=../.venv/bin/python \
+#   BASE_MODEL_OVERRIDE=/workspace/outputs/merged_exp5_unsloth_nf4_step800 \
+#   CONFIG=configs/train_exp6_1.yaml CONTAINER_NAME=exp6_1 \
+#     ./scripts/launch_exp5_unsloth_docker.sh 2>&1 | tee runtime/exp6_1_train.log
+# =============================================================================
+
+extends: train_exp5_unsloth.yaml
+
+run_name: exp6_1_multiturn_heavy_contfrom_exp5_1
+output_subdir: exp6_1
+
+model:
+  # Warm-start weights come from BASE_MODEL_OVERRIDE=/workspace/outputs/exp5_1_merged
+  # at launch (the .env BASE_MODEL=base is overridden). NF4 re-applied at load.
+  attn_implementation: flash_attention_2
+
+data:
+  train_file: data/train/processed/exp6_1_multiturn_heavy_8192safe.jsonl
+  val_fraction: 0.03
+  split_seed: 1234
+  max_val_examples: 200
+
+train:
+  max_steps: -1            # use num_train_epochs (NOT null — int(None) raises)
+  num_train_epochs: 1      # ~800 steps over 25.6k @ eff-batch 64; gives recovery solid exposure
+  save_steps: 100
+  eval_steps: 200
+  save_total_limit: 3
+
+tracking:
+  use_wandb: true
+  project: toolcall_lm
+  tags: ["exp6_1", "multiturn-heavy", "recovery", "abstain", "7-backends", "contfrom-exp5_1"]

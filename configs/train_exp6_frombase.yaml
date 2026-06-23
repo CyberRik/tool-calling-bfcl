@@ -1,0 +1,53 @@
+# =============================================================================
+# train_exp6_frombase.yaml — EXP6 FROM-BASE experiment
+# =============================================================================
+# Tests the alternative hypothesis to the continue-train: instead of warm-starting
+# from exp5_1 (which may be entrenched in "narrate-on-error" habits), train the
+# recovery/abstain fix from RAW base Qwen3-8B on a LARGER, single-turn-heavy blend
+# so AST is re-learned from scratch while recovery/abstain are taught fresh.
+#
+# Key differences vs train_exp6_full.yaml:
+#   * NO warm-start — extends train_exp5_unsloth (model = base Qwen3-8B; the .env
+#     BASE_MODEL=/home/team-a/Desktop/qwen3 local mirror is used at load). Do NOT
+#     pass BASE_MODEL_OVERRIDE at launch.
+#   * Larger blend (50.8k): 40k single-turn (protects AST from raw base) + 6.5k
+#     executor-grounded recovery (5 backends) + 0.8k new abstain + 2k clarify +
+#     1.5k v3 abstain.
+#   * Full epoch(s) via num_train_epochs (max_steps=-1). 1 epoch ≈ 795 steps.
+#     If post-train AST < 90%, bump num_train_epochs to 2 and re-run.
+#
+# Launch (inside the toolcall-unsloth Docker image — native venv lacks sm_121 kernels;
+# NOTE: no BASE_MODEL_OVERRIDE, so it trains from base):
+#   HOST_PY=../.venv/bin/python \
+#   CONFIG=configs/train_exp6_frombase.yaml CONTAINER_NAME=exp6_frombase \
+#     ./scripts/launch_exp5_unsloth_docker.sh 2>&1 | tee runtime/exp6_frombase_train.log
+# =============================================================================
+
+extends: train_exp5_unsloth.yaml
+
+run_name: exp6_frombase_unsloth_nf4
+output_subdir: exp6_frombase
+
+model:
+  # Inherits name: Qwen/Qwen3-8B from train_exp5_unsloth; .env BASE_MODEL points it
+  # at the local base mirror /home/team-a/Desktop/qwen3. This is RAW base — no fine-
+  # tuned warm-start.
+  attn_implementation: flash_attention_2
+
+data:
+  train_file: data/train/processed/exp6_frombase_8192safe.jsonl
+  val_fraction: 0.03
+  split_seed: 1234
+  max_val_examples: 200
+
+train:
+  max_steps: -1            # use num_train_epochs (NOT null — int(None) raises)
+  num_train_epochs: 1      # ~795 steps over 50.8k @ eff-batch 64; bump to 2 if AST low
+  save_steps: 200
+  eval_steps: 200
+  save_total_limit: 3
+
+tracking:
+  use_wandb: true
+  project: toolcall_lm
+  tags: ["exp6", "frombase", "recovery", "abstain", "unsloth", "nf4-qlora", "qwen3-8b"]

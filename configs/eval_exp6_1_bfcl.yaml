@@ -1,0 +1,41 @@
+# =============================================================================
+# eval_exp6_1_bfcl.yaml — BFCL eval of the EXP6_1 multi-turn-heavy model
+# =============================================================================
+# -FC handler to match the exp5_1 baseline (base 34.0 / miss_func 13.5 /
+# miss_param 24.0 / long_ctx 20.0, overall 22.88%). Greedy, no repetition penalty.
+#
+# Prereq — merge the exp6_1 adapter onto the SAME warm-start base used for training
+# (the step-800 merge), CPU:
+#   CUDA_VISIBLE_DEVICES="" PYTHONPATH=src ../.venv/bin/python scripts/merge_adapter.py \
+#     outputs/merged_exp5_unsloth_nf4_step800 \
+#     outputs/checkpoints/exp6_1/final \
+#     outputs/merged_exp6_1
+# =============================================================================
+
+extends: eval_bfcl.yaml
+
+eval:
+  local_model_path: outputs/merged_exp6_1
+  adapter_path: null
+  bfcl_model_name: "Qwen/Qwen3-8B-FC"      # FC handler — matches the baseline
+
+  categories:
+    - multi_turn_base
+    - multi_turn_miss_func
+    - multi_turn_miss_param
+    - multi_turn_long_context
+    - simple_python
+    - multiple
+    - parallel
+
+  results_subdir: bfcl_results_exp6_1
+  metrics_subdir: bfcl_metrics_exp6_1
+  run_failure_analysis: true
+
+  temperature: 0
+  max_tokens: 512
+  gpu_memory_utilization: 0.80
+
+tracking:
+  project: toolcall_lm
+  tags: ["eval", "bfcl", "exp6_1", "multiturn-heavy", "fc-handler", "qwen3-8b"]

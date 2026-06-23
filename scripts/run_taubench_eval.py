@@ -115,6 +115,12 @@ def main(
         None, "--run-name",
         help="W&B run name. Defaults to taubench_<model>_<domains>.",
     ),
+    weave_project: Optional[str] = typer.Option(
+        None, "--weave-project",
+        help="Enable W&B Weave tracing under this project (e.g. 'toolcall_lm') "
+             "to capture every agent/user-simulator turn. Off by default; "
+             "requires `pip install weave`.",
+    ),
 ) -> None:
     """Evaluate a ToolCallLM model on TauBench.
 
@@ -158,6 +164,7 @@ def main(
         user_model=user_model,
         user_provider=user_provider,
         smoke_test=smoke_test,
+        weave_project=weave_project,
     )
 
     wandb_setup.log_metrics(_flatten_for_wandb(summary))
