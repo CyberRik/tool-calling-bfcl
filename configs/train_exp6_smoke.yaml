@@ -1,0 +1,40 @@
+# =============================================================================
+# train_exp6_smoke.yaml — EXP6 Stage-1 SMOKE (de-risk the data+pipeline)
+# =============================================================================
+# Smoke-first validation of the EXP6 recovery/abstain data fix (see
+# docs/GOLD_HISTORY_STEP_EVAL.md + the approved Stage-1 plan).
+#
+# Warm-starts from exp5_1_merged (the same checkpoint the gold-history + FC
+# multi-turn baseline was measured on) and continues for 400 steps on a SMOKE
+# blend that adds ONE non-FS backend's executor-grounded recovery + abstain arcs
+# (TradingBot) plus the capped GorillaFileSystem recovery. Goal: confirm the
+# blend->train->eval wiring works, single-turn AST holds >=90%, and multi-turn
+# shows positive movement BEFORE generating all 8 backends + a full retrain.
+#
+# Launch:
+#   python scripts/train.py -c configs/train_exp6_smoke.yaml --resume none
+# =============================================================================
+
+extends: train_exp6_recovery.yaml
+
+run_name: exp6_smoke_tradingbot_contfrom_exp5_1
+output_subdir: exp6_smoke
+
+model:
+  # Same warm-start as the multi-turn baseline we are trying to beat.
+  name: outputs/exp5_1_merged
+  attn_implementation: flash_attention_2
+
+data:
+  train_file: data/train/processed/exp6_smoke_8192safe.jsonl
+
+train:
+  max_steps: 400
+  save_steps: 200
+  eval_steps: 100
+  save_total_limit: 2
+
+tracking:
+  use_wandb: true
+  project: toolcall_lm
+  tags: ["exp6", "smoke", "recovery", "abstain", "tradingbot", "contfrom-exp5_1"]

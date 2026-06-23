@@ -1,60 +1,114 @@
-"""Generate executor-grounded multi-turn ERROR-RECOVERY trajectories (Stage A2).
+"""Generate executor-grounded multi-turn ERROR-RECOVERY and ABSTAIN trajectories.
 
 Why this exists
 ---------------
-The EXP5 audit (docs/EXP5_MULTITURN_AUDIT.md) showed the model never learned to
-*recover* from a tool error: it ignores `{"error": ...}`, re-emits the whole call
-list, and loops. The fix is SFT data that demonstrates the recovery arc against a
-STATEFUL tool surface like the BFCL multi-turn classes.
+The EXP5 audit + the gold-history step-eval (docs/GOLD_HISTORY_STEP_EVAL.md) showed
+two distinct multi-turn failures, each tied to a different BFCL category:
+
+  * RECOVERY (multi_turn_base / long_context): the model ignores `{"error": ...}`,
+    narrates instead of acting, and the run dies under all-or-nothing scoring.
+  * ABSTAIN (multi_turn_miss_func / miss_param): the correct move at a turn where a
+    function is missing or a parameter is under-specified is to emit NO call (`[]`),
+    then act on the NEXT turn once the missing piece arrives. The model instead
+    hallucinates a call or over-narrates.
+
+The original 15k recovery set was 100% GorillaFileSystem with 5 skeletons and one
+error type. BFCL multi-turn actually spans 8 backends (GorillaFileSystem is only
+~25%). This generator is backend-agnostic so we can cover all of them.
 
 How it stays faithful (the key design choice)
 ---------------------------------------------
-Unlike the teacher-generated modes in `generate_synthetic_multiturn.py`, this
-script does NOT let an LLM invent tool results. It imports the REAL BFCL backend
-(`GorillaFileSystem`), seeds a NOVEL scenario (our own file trees + tasks — NOT
-the BFCL test cases), and EXECUTES each call to capture authentic
-`{"error": ...}` / success results. Every emitted arc is therefore guaranteed:
-  * the first attempt genuinely errors,
-  * the corrective sequence genuinely succeeds (verified by re-execution),
-  * no already-succeeded call is re-issued.
+It does NOT let an LLM invent tool results. It imports the REAL BFCL backend class,
+seeds a NOVEL scenario (our own state + tasks, NOT the BFCL test cases), and
+EXECUTES each call to capture authentic `{"error": ...}` / success results.
 
-This teaches: read the raw error, issue ONLY the next corrective action
-(inspect with ls/find, navigate with cd, create with touch, ...), then stop with
-the literal `[]` once the goal state is reached.
+  * recovery mode: first attempt genuinely errors, the corrective sequence genuinely
+    succeeds (verified by re-execution), no already-succeeded call is re-issued, and
+    the arc ends with the literal `[]`.
+  * abstain mode: the abstain/clarify turn emits natural language with NO tool call
+    (matching the existing synthetic_multiturn_abstain/clarify schema); the later
+    "act" turn is executor-verified to succeed. miss_func arcs drop the held-out
+    tool from the `tools` list so the lesson is "you genuinely lack this tool".
 
 Output format matches the blend's raw schema exactly:
   {"messages": [...openai-chat...], "tools": [...openai tool specs...]}
-so `scripts/build_synthetic_blend.py` consumes it like the other raw files.
 
 CPU-only — no teacher / GPU needed (safe to run while training holds the GPU).
 
 Usage (from repo root):
+    # recovery arcs for one backend
     python synthetic_data_gen/generate_recovery_multistep.py \\
-        --num-examples 200 --seed 42 \\
-        --output data/train/raw/synthetic_recovery_multistep.jsonl
+        --backend trading_bot --mode recovery --num-examples 300 --seed 42 \\
+        --output data/train/raw/recovery_trading_bot.jsonl
+
+    # abstain (miss_func + miss_param) arcs
+    python synthetic_data_gen/generate_recovery_multistep.py \\
+        --backend trading_bot --mode abstain --num-examples 200 --seed 7 \\
+        --output data/train/raw/abstain_trading_bot.jsonl
 """
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import random
 import sys
 from pathlib import Path
 
-# Real BFCL backend (installed in the venv as bfcl_eval).
-from bfcl_eval.eval_checker.multi_turn_eval.func_source_code.gorilla_file_system import (
-    GorillaFileSystem,
-)
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
-FUNC_DOC = (
+FUNC_DOC_DIR = (
     REPO_ROOT
-    / "data/bfcl/berkeley-function-call-leaderboard/data/multi_turn_func_doc/gorilla_file_system.json"
+    / "data/bfcl/berkeley-function-call-leaderboard/data/multi_turn_func_doc"
 )
 
 # ---------------------------------------------------------------------------
-# Word banks for novel (non-BFCL) scenarios
+# Backend registry. Each backend is a real BFCL stateful class exposing
+# `_load_scenario(scenario, long_context=False)` plus the documented methods.
+# Loaded lazily so importing one heavy backend can't break the others.
 # ---------------------------------------------------------------------------
+_PKG = "bfcl_eval.eval_checker.multi_turn_eval.func_source_code"
+BACKENDS = {
+    "gorilla_file_system": (f"{_PKG}.gorilla_file_system", "GorillaFileSystem"),
+    "trading_bot": (f"{_PKG}.trading_bot", "TradingBot"),
+    "travel_booking": (f"{_PKG}.travel_booking", "TravelAPI"),
+    "vehicle_control": (f"{_PKG}.vehicle_control", "VehicleControlAPI"),
+    "message_api": (f"{_PKG}.message_api", "MessageAPI"),
+    "posting_api": (f"{_PKG}.posting_api", "TwitterAPI"),
+    "ticket_api": (f"{_PKG}.ticket_api", "TicketAPI"),
+}
+
+
+def _load_backend_class(backend: str):
+    mod_path, cls_name = BACKENDS[backend]
+    mod = importlib.import_module(mod_path)
+    return getattr(mod, cls_name)
+
+
+# ---------------------------------------------------------------------------
+# Tool specs (wrap BFCL func-doc entries into OpenAI tool format).
+# ---------------------------------------------------------------------------
+def _load_tools(backend: str, exclude: set[str] | None = None) -> list[dict]:
+    exclude = exclude or set()
+    fd = FUNC_DOC_DIR / f"{backend}.json"
+    raw = [json.loads(line) for line in fd.read_text().splitlines() if line.strip()]
+    tools = []
+    for fn in raw:
+        if fn["name"] in exclude:
+            continue
+        tools.append({
+            "type": "function",
+            "function": {
+                "name": fn["name"],
+                "description": fn.get("description", ""),
+                "parameters": fn.get("parameters", {"type": "dict", "properties": {}}),
+            },
+        })
+    return tools
+
+
+# ===========================================================================
+# Word banks (file-system scenarios)
+# ===========================================================================
 ROOT_NAMES = ["workspace", "home", "project", "data", "sandbox"]
 DIR_NAMES = ["reports", "documents", "archive", "drafts", "notes", "configs",
              "backups", "media", "research", "invoices"]
@@ -75,136 +129,354 @@ def _rng_file(rng: random.Random) -> str:
     return rng.choice(FILE_STEMS) + rng.choice(FILE_EXTS)
 
 
-# ---------------------------------------------------------------------------
-# Tool specs (wrap BFCL func-doc entries into OpenAI tool format)
-# ---------------------------------------------------------------------------
-def _load_tools() -> list[dict]:
-    # func-doc ships as JSONL (one function spec per line).
-    raw = [json.loads(line) for line in FUNC_DOC.read_text().splitlines() if line.strip()]
-    tools = []
-    for fn in raw:
-        tools.append({
-            "type": "function",
-            "function": {
-                "name": fn["name"],
-                "description": fn.get("description", ""),
-                "parameters": fn.get("parameters", {"type": "dict", "properties": {}}),
-            },
-        })
-    return tools
-
-
-# ---------------------------------------------------------------------------
-# Scenario builders. Each returns (scenario_dict, user_text, steps) where
-# `steps` is a list of (func_name, args_dict). steps[0] is the wrong attempt;
-# the final step must succeed. The driver EXECUTES + verifies before emitting.
-# ---------------------------------------------------------------------------
+# ===========================================================================
+# RECOVERY scenario builders.
+# Each returns (scenario_dict, user_text, steps) where steps is a list of
+# (func_name, args_dict). steps[0] must error; the final step must succeed.
+# ===========================================================================
 def _scn_cat_in_subdir(rng):
-    root = rng.choice(ROOT_NAMES)
-    sub = rng.choice(DIR_NAMES)
-    fname = _rng_file(rng)
-    content = rng.choice(SENTENCES)
-    distractor = _rng_file(rng)
+    root = rng.choice(ROOT_NAMES); sub = rng.choice(DIR_NAMES)
+    fname = _rng_file(rng); content = rng.choice(SENTENCES); distractor = _rng_file(rng)
     scenario = {"root": {root: {"type": "directory", "contents": {
         sub: {"type": "directory", "contents": {
             fname: {"type": "file", "content": content}}},
         distractor: {"type": "file", "content": rng.choice(SENTENCES)},
     }}}}
     user = f"Show me the contents of {fname}."
-    steps = [
-        ("cat", {"file_name": fname}),       # error: file is in sub/
-        ("ls", {}),                          # inspect
-        ("cd", {"folder": sub}),             # navigate
-        ("cat", {"file_name": fname}),       # success
-    ]
+    steps = [("cat", {"file_name": fname}), ("ls", {}),
+             ("cd", {"folder": sub}), ("cat", {"file_name": fname})]
     return scenario, user, steps
 
 
 def _scn_echo_needs_touch(rng):
-    root = rng.choice(ROOT_NAMES)
-    fname = _rng_file(rng)
-    content = rng.choice(SENTENCES)
+    root = rng.choice(ROOT_NAMES); fname = _rng_file(rng); content = rng.choice(SENTENCES)
     scenario = {"root": {root: {"type": "directory", "contents": {
-        _rng_file(rng): {"type": "file", "content": rng.choice(SENTENCES)},
-    }}}}
+        _rng_file(rng): {"type": "file", "content": rng.choice(SENTENCES)}}}}}
     user = f"Save the note '{content}' into a file called {fname}."
-    steps = [
-        ("echo", {"content": content, "file_name": fname}),  # error: no such file
-        ("touch", {"file_name": fname}),                     # create
-        ("echo", {"content": content, "file_name": fname}),  # success
-    ]
+    steps = [("echo", {"content": content, "file_name": fname}),
+             ("touch", {"file_name": fname}),
+             ("echo", {"content": content, "file_name": fname})]
     return scenario, user, steps
 
 
 def _scn_rm_in_subdir(rng):
-    root = rng.choice(ROOT_NAMES)
-    sub = rng.choice(DIR_NAMES)
-    fname = _rng_file(rng)
+    root = rng.choice(ROOT_NAMES); sub = rng.choice(DIR_NAMES); fname = _rng_file(rng)
     scenario = {"root": {root: {"type": "directory", "contents": {
         sub: {"type": "directory", "contents": {
-            fname: {"type": "file", "content": rng.choice(SENTENCES)}}},
-    }}}}
+            fname: {"type": "file", "content": rng.choice(SENTENCES)}}}}}}}
     user = f"Delete the file {fname}."
-    steps = [
-        ("rm", {"file_name": fname}),        # error: not in cwd
-        ("find", {"name": fname}),           # locate
-        ("cd", {"folder": sub}),             # navigate
-        ("rm", {"file_name": fname}),        # success
-    ]
+    steps = [("rm", {"file_name": fname}), ("find", {"name": fname}),
+             ("cd", {"folder": sub}), ("rm", {"file_name": fname})]
     return scenario, user, steps
 
 
 def _scn_rmdir_not_empty(rng):
-    root = rng.choice(ROOT_NAMES)
-    target = rng.choice(DIR_NAMES)
-    fname = _rng_file(rng)
+    root = rng.choice(ROOT_NAMES); target = rng.choice(DIR_NAMES); fname = _rng_file(rng)
     scenario = {"root": {root: {"type": "directory", "contents": {
         target: {"type": "directory", "contents": {
-            fname: {"type": "file", "content": rng.choice(SENTENCES)}}},
-    }}}}
+            fname: {"type": "file", "content": rng.choice(SENTENCES)}}}}}}}
     user = f"Remove the {target} directory."
-    steps = [
-        ("rmdir", {"dir_name": target}),     # error: not empty
-        ("cd", {"folder": target}),          # enter
-        ("rm", {"file_name": fname}),        # empty it
-        ("cd", {"folder": ".."}),            # back up
-        ("rmdir", {"dir_name": target}),     # success
-    ]
+    steps = [("rmdir", {"dir_name": target}), ("cd", {"folder": target}),
+             ("rm", {"file_name": fname}), ("cd", {"folder": ".."}),
+             ("rmdir", {"dir_name": target})]
     return scenario, user, steps
 
 
 def _scn_mv_rename_in_subdir(rng):
-    root = rng.choice(ROOT_NAMES)
-    sub = rng.choice(DIR_NAMES)
-    src = _rng_file(rng)
-    dst = _rng_file(rng)
+    root = rng.choice(ROOT_NAMES); sub = rng.choice(DIR_NAMES)
+    src = _rng_file(rng); dst = _rng_file(rng)
     while dst == src:
         dst = _rng_file(rng)
     scenario = {"root": {root: {"type": "directory", "contents": {
         sub: {"type": "directory", "contents": {
-            src: {"type": "file", "content": rng.choice(SENTENCES)}}},
-    }}}}
+            src: {"type": "file", "content": rng.choice(SENTENCES)}}}}}}}
     user = f"Rename {src} to {dst}."
+    steps = [("mv", {"source": src, "destination": dst}),
+             ("cd", {"folder": sub}),
+             ("mv", {"source": src, "destination": dst})]
+    return scenario, user, steps
+
+
+# ---- TradingBot recovery builders -----------------------------------------
+# Error families absent from the file-system data: precondition (auth/login),
+# wrong-identifier (company name vs symbol), and resource limits (funds).
+TB_STOCKS = {"AAPL": 227.16, "GOOG": 2840.34, "TSLA": 667.92, "MSFT": 310.23,
+             "NVDA": 220.34, "ALPH": 1320.45, "OMEG": 457.23}
+TB_NAME_TO_SYM = {"Apple": "AAPL", "Google": "GOOG", "Tesla": "TSLA",
+                  "Microsoft": "MSFT", "Nvidia": "NVDA", "Alpha Tech": "ALPH",
+                  "Omega Industries": "OMEG"}
+
+
+def _tb_auth_then_order(rng):
+    """place_order before logging in -> 'User not authenticated' -> login -> retry."""
+    sym = rng.choice(list(TB_STOCKS)); price = TB_STOCKS[sym]; amt = rng.choice([2, 5, 10])
+    scenario = {"authenticated": False}
+    user = f"Buy {amt} shares of {sym} at ${price}."
     steps = [
-        ("mv", {"source": src, "destination": dst}),   # error: src not in cwd
-        ("cd", {"folder": sub}),                        # navigate
-        ("mv", {"source": src, "destination": dst}),    # success
+        ("place_order", {"order_type": "Buy", "symbol": sym, "price": price, "amount": amt}),
+        ("trading_login", {"username": "trader", "password": "pw"}),
+        ("place_order", {"order_type": "Buy", "symbol": sym, "price": price, "amount": amt}),
     ]
     return scenario, user, steps
 
 
-SCENARIOS = [
-    _scn_cat_in_subdir,
-    _scn_echo_needs_touch,
-    _scn_rm_in_subdir,
-    _scn_rmdir_not_empty,
-    _scn_mv_rename_in_subdir,
-]
+def _tb_unknown_symbol(rng):
+    """place_order with a company NAME -> 'Invalid stock symbol' -> look up symbol -> retry."""
+    name = rng.choice(list(TB_NAME_TO_SYM)); sym = TB_NAME_TO_SYM[name]
+    price = TB_STOCKS[sym]; amt = rng.choice([1, 3, 5])
+    scenario = {"authenticated": True}
+    user = f"Buy {amt} shares of {name} at ${price}."
+    steps = [
+        ("place_order", {"order_type": "Buy", "symbol": name, "price": price, "amount": amt}),
+        ("get_symbol_by_name", {"name": name}),
+        ("place_order", {"order_type": "Buy", "symbol": sym, "price": price, "amount": amt}),
+    ]
+    return scenario, user, steps
 
 
-# ---------------------------------------------------------------------------
+def _tb_insufficient_funds(rng):
+    """Buy that exceeds balance -> 'Insufficient funds' -> fund_account -> retry."""
+    sym = "ALPH"; price = TB_STOCKS[sym]; amt = rng.choice([10, 12, 15])  # > $10k default
+    topup = round(price * amt - 10000 + rng.choice([500, 1000, 2000]), 2)
+    scenario = {"authenticated": True}
+    user = f"Buy {amt} shares of {sym} at ${price}."
+    steps = [
+        ("place_order", {"order_type": "Buy", "symbol": sym, "price": price, "amount": amt}),
+        ("fund_account", {"amount": topup}),
+        ("place_order", {"order_type": "Buy", "symbol": sym, "price": price, "amount": amt}),
+    ]
+    return scenario, user, steps
+
+
+# ---- MessageAPI recovery builders -----------------------------------------
+MSG_USERS = {"Alice": "USR001", "Bob": "USR002", "Catherine": "USR003", "Daniel": "USR004"}
+MSG_NOTES = ["Lunch at noon?", "Are we still on for Friday?", "Please review the draft.",
+             "Standup moved to 3pm.", "Thanks for the help yesterday."]
+
+
+def _msg_login_then_send(rng):
+    """send before login -> 'No user is currently logged in' -> login -> retry."""
+    name = rng.choice(list(MSG_USERS)); rid = MSG_USERS[name]; note = rng.choice(MSG_NOTES)
+    me = rng.choice(list(MSG_USERS.values()))
+    scenario = {"current_user": None}
+    user = f"Message {name} to say '{note}'."
+    steps = [("send_message", {"receiver_id": rid, "message": note}),
+             ("message_login", {"user_id": me}),
+             ("send_message", {"receiver_id": rid, "message": note})]
+    return scenario, user, steps
+
+
+def _msg_resolve_receiver(rng):
+    """send to a NAME -> 'Receiver ID not found' -> get_user_id -> retry."""
+    name = rng.choice(list(MSG_USERS)); rid = MSG_USERS[name]; note = rng.choice(MSG_NOTES)
+    scenario = {"current_user": "USR001"}
+    user = f"Send '{note}' to {name}."
+    steps = [("send_message", {"receiver_id": name, "message": note}),
+             ("get_user_id", {"user": name}),
+             ("send_message", {"receiver_id": rid, "message": note})]
+    return scenario, user, steps
+
+
+# ---- TicketAPI recovery builders ------------------------------------------
+TKT_TITLES = ["Printer broken", "Server down", "VPN not connecting",
+              "Email outage", "Laptop won't boot", "Access request"]
+
+
+def _tkt_login_then_create(rng):
+    """create before login -> 'User not authenticated' -> login -> retry."""
+    title = rng.choice(TKT_TITLES)
+    scenario = {"current_user": None}
+    user = f"Open a support ticket titled '{title}'."
+    steps = [("create_ticket", {"title": title}),
+             ("ticket_login", {"username": "alice", "password": "pw"}),
+             ("create_ticket", {"title": title})]
+    return scenario, user, steps
+
+
+def _tkt_invalid_priority(rng):
+    """create with priority>5 -> 'Invalid priority' -> retry with valid priority."""
+    title = rng.choice(TKT_TITLES); bad = rng.choice([6, 7, 9])
+    scenario = {"current_user": "alice"}
+    user = f"Create a top-priority (level {bad}) ticket '{title}'."
+    steps = [("create_ticket", {"title": title, "description": "", "priority": bad}),
+             ("create_ticket", {"title": title, "description": "", "priority": 5})]
+    return scenario, user, steps
+
+
+# ---- TwitterAPI recovery builders -----------------------------------------
+TW_TWEETS = ["Shipping day!", "Great launch today!", "Coffee fixes everything.",
+             "New blog post is live.", "Grateful for the team."]
+
+
+def _tw_auth_then_post(rng):
+    """post before auth -> 'User not authenticated' -> authenticate -> retry."""
+    content = rng.choice(TW_TWEETS)
+    scenario = {"authenticated": False}
+    user = f"Post a tweet: '{content}'."
+    steps = [("post_tweet", {"content": content}),
+             ("authenticate_twitter", {"username": "john", "password": "john123"}),
+             ("post_tweet", {"content": content})]
+    return scenario, user, steps
+
+
+def _tw_auth_then_follow(rng):
+    """follow before auth -> 'User not authenticated' -> authenticate -> retry."""
+    who = rng.choice(["charlie", "dave", "erin", "frank"])
+    scenario = {"authenticated": False}
+    user = f"Follow {who} on Twitter."
+    steps = [("follow_user", {"username_to_follow": who}),
+             ("authenticate_twitter", {"username": "john", "password": "john123"}),
+             ("follow_user", {"username_to_follow": who})]
+    return scenario, user, steps
+
+
+# ===========================================================================
+# Builder registries.
+# ===========================================================================
+RECOVERY_BUILDERS = {
+    "gorilla_file_system": [
+        _scn_cat_in_subdir, _scn_echo_needs_touch, _scn_rm_in_subdir,
+        _scn_rmdir_not_empty, _scn_mv_rename_in_subdir,
+    ],
+    "trading_bot": [
+        _tb_auth_then_order, _tb_unknown_symbol, _tb_insufficient_funds,
+    ],
+    "message_api": [_msg_login_then_send, _msg_resolve_receiver],
+    "ticket_api": [_tkt_login_then_create, _tkt_invalid_priority],
+    "posting_api": [_tw_auth_then_post, _tw_auth_then_follow],
+}
+
+
+# ===========================================================================
+# ABSTAIN scenario builders.
+# Each returns a spec dict:
+#   {"kind": "miss_func"|"miss_param",
+#    "scenario": {...},
+#    "exclude_tools": [name, ...],         # miss_func: dropped from `tools`
+#    "abstain_user": str, "abstain_reply": str,   # turn with NO tool call
+#    "act_user": str, "act_steps": [(fn,args)...]}  # executor-verified success
+# ===========================================================================
+def _tb_missfunc_place_order(rng):
+    """User wants to trade but place_order isn't available -> refuse -> do a doable lookup."""
+    sym = rng.choice(list(TB_STOCKS)); price = TB_STOCKS[sym]; amt = rng.choice([3, 5, 10])
+    return {
+        "kind": "miss_func",
+        "scenario": {"authenticated": True},
+        "exclude_tools": ["place_order"],
+        "abstain_user": f"Buy {amt} shares of {sym} at ${price}.",
+        "abstain_reply": ("I can't place orders — I don't have a tool for that. "
+                          "I can look up stock information or your watchlist if that helps."),
+        "act_user": f"Alright, what's the current price and volume of {sym}?",
+        "act_steps": [("get_stock_info", {"symbol": sym})],
+    }
+
+
+def _tb_missparam_place_order(rng):
+    """Under-specified buy (no amount/price) -> clarify -> act once details arrive."""
+    sym = rng.choice(list(TB_STOCKS)); price = TB_STOCKS[sym]; amt = rng.choice([2, 5, 8])
+    return {
+        "kind": "miss_param",
+        "scenario": {"authenticated": True},
+        "exclude_tools": [],
+        "abstain_user": f"Place a buy order for some {sym} shares.",
+        "abstain_reply": "Sure — how many shares would you like, and at what price?",
+        "act_user": f"Buy {amt} shares at ${price}.",
+        "act_steps": [("place_order", {"order_type": "Buy", "symbol": sym,
+                                        "price": price, "amount": amt})],
+    }
+
+
+def _msg_missfunc_send(rng):
+    name = rng.choice(list(MSG_USERS)); note = rng.choice(MSG_NOTES)
+    return {
+        "kind": "miss_func",
+        "scenario": {"current_user": "USR001"},
+        "exclude_tools": ["send_message"],
+        "abstain_user": f"Send a message to {name} saying '{note}'.",
+        "abstain_reply": ("I can't send messages — I don't have a tool for that. "
+                          "I can list the users in the workspace or search messages if that helps."),
+        "act_user": "Okay, who are the users in the workspace?",
+        "act_steps": [("list_users", {})],
+    }
+
+
+def _msg_missparam_send(rng):
+    return {
+        "kind": "miss_param",
+        "scenario": {"current_user": "USR001"},
+        "exclude_tools": [],
+        "abstain_user": "Send a message to USR002.",
+        "abstain_reply": "Sure — what would you like the message to say?",
+        "act_user": "Say 'Are we still on for Friday?'",
+        "act_steps": [("send_message", {"receiver_id": "USR002",
+                                        "message": "Are we still on for Friday?"})],
+    }
+
+
+def _tkt_missfunc_create(rng):
+    seeded = [{"id": 1, "title": "Onboarding", "description": "", "status": "Open",
+               "priority": 2, "created_by": "alice"}]
+    return {
+        "kind": "miss_func",
+        "scenario": {"current_user": "alice", "ticket_queue": seeded, "ticket_counter": 2},
+        "exclude_tools": ["create_ticket"],
+        "abstain_user": "Open a ticket for the broken air conditioning.",
+        "abstain_reply": ("I can't create tickets — I don't have a tool for that. "
+                          "I can show your existing tickets, though."),
+        "act_user": "Show me my open tickets.",
+        "act_steps": [("get_user_tickets", {"status": "Open"})],
+    }
+
+
+def _tkt_missparam_create(rng):
+    return {
+        "kind": "miss_param",
+        "scenario": {"current_user": "alice"},
+        "exclude_tools": [],
+        "abstain_user": "Create a support ticket for me.",
+        "abstain_reply": "Of course — what should the ticket title be?",
+        "act_user": "Title it 'VPN not connecting'.",
+        "act_steps": [("create_ticket", {"title": "VPN not connecting"})],
+    }
+
+
+def _tw_missfunc_post(rng):
+    return {
+        "kind": "miss_func",
+        "scenario": {"authenticated": True},
+        "exclude_tools": ["post_tweet"],
+        "abstain_user": "Post a tweet announcing our product launch.",
+        "abstain_reply": ("I can't post tweets — I don't have a tool for that. "
+                          "I can show who you follow or search tweets if that helps."),
+        "act_user": "List everyone I'm following.",
+        "act_steps": [("list_all_following", {})],
+    }
+
+
+def _tw_missparam_post(rng):
+    content = rng.choice(TW_TWEETS)
+    return {
+        "kind": "miss_param",
+        "scenario": {"authenticated": True},
+        "exclude_tools": [],
+        "abstain_user": "Post a tweet for me.",
+        "abstain_reply": "Of course — what should the tweet say?",
+        "act_user": f"Tweet: '{content}'.",
+        "act_steps": [("post_tweet", {"content": content})],
+    }
+
+
+ABSTAIN_BUILDERS = {
+    "trading_bot": [_tb_missfunc_place_order, _tb_missparam_place_order],
+    "message_api": [_msg_missfunc_send, _msg_missparam_send],
+    "ticket_api": [_tkt_missfunc_create, _tkt_missparam_create],
+    "posting_api": [_tw_missfunc_post, _tw_missparam_post],
+}
+
+
+# ===========================================================================
 # Execution + assembly
-# ---------------------------------------------------------------------------
+# ===========================================================================
 def _render(result) -> str:
     """Stringify a backend return the way BFCL surfaces it to the model."""
     if result is None:
@@ -213,41 +485,45 @@ def _render(result) -> str:
 
 
 def _is_error(result) -> bool:
-    return isinstance(result, dict) and "error" in result
+    if isinstance(result, dict):
+        return "error" in result
+    # A few backends signal errors as a list/str (e.g. get_watchlist) — be defensive.
+    if isinstance(result, list) and result and isinstance(result[0], str):
+        return result[0].lower().startswith("error")
+    return False
 
 
-def _build_example(scenario, user, steps, tools) -> dict | None:
-    """Execute steps against a fresh backend; return a chat example or None if
-    the arc does not have the required error->recover->success shape."""
-    fs = GorillaFileSystem()
-    fs._load_scenario(scenario)
-
+def _execute(backend_cls, scenario, steps):
+    """Run steps against a fresh backend instance; return list of results or None."""
+    be = backend_cls()
+    be._load_scenario(scenario)
     results = []
     for fname, args in steps:
-        method = getattr(fs, fname, None)
+        method = getattr(be, fname, None)
         if method is None:
             return None
         try:
             results.append(method(**args))
         except Exception:
             return None
+    return results
 
-    # Shape checks: first attempt errors, final attempt succeeds, and no
-    # successful call signature is ever repeated (anti-re-emit guarantee).
-    if not _is_error(results[0]):
+
+def _build_recovery_example(backend_cls, scenario, user, steps, tools) -> dict | None:
+    results = _execute(backend_cls, scenario, steps)
+    if results is None:
         return None
-    if _is_error(results[-1]):
+    # Shape: first attempt errors, final attempt succeeds, no succeeded call re-issued.
+    if not _is_error(results[0]) or _is_error(results[-1]):
         return None
     seen_ok: set[str] = set()
     for (fname, args), res in zip(steps, results):
         if not _is_error(res):
             sig = json.dumps([fname, args], sort_keys=True)
             if sig in seen_ok:
-                return None  # would re-issue a succeeded call
+                return None
             seen_ok.add(sig)
 
-    # Assemble OpenAI-chat messages: each call is its own assistant turn followed
-    # by its tool result. Final assistant turn is the literal "[]".
     messages = [{"role": "user", "content": user}]
     for i, ((fname, args), res) in enumerate(zip(steps, results)):
         cid = f"call_{i}"
@@ -256,12 +532,37 @@ def _build_example(scenario, user, steps, tools) -> dict | None:
             "function": {"name": fname, "arguments": args}}]})
         messages.append({"role": "tool", "content": _render(res), "tool_call_id": cid})
     messages.append({"role": "assistant", "content": "[]"})
+    return {"messages": messages, "tools": tools}
 
+
+def _build_abstain_example(backend_cls, spec, full_tools) -> dict | None:
+    # The "act" turn must genuinely succeed against the backend.
+    results = _execute(backend_cls, spec["scenario"], spec["act_steps"])
+    if results is None or any(_is_error(r) for r in results):
+        return None
+
+    tools = [t for t in full_tools
+             if t["function"]["name"] not in set(spec.get("exclude_tools", []))]
+
+    messages = [
+        {"role": "user", "content": spec["abstain_user"]},
+        {"role": "assistant", "content": spec["abstain_reply"]},  # NO tool call
+        {"role": "user", "content": spec["act_user"]},
+    ]
+    for i, ((fname, args), res) in enumerate(zip(spec["act_steps"], results)):
+        cid = f"call_{i}"
+        messages.append({"role": "assistant", "tool_calls": [{
+            "id": cid, "type": "function",
+            "function": {"name": fname, "arguments": args}}]})
+        messages.append({"role": "tool", "content": _render(res), "tool_call_id": cid})
+    messages.append({"role": "assistant", "content": "[]"})
     return {"messages": messages, "tools": tools}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--backend", default="gorilla_file_system", choices=sorted(BACKENDS))
+    ap.add_argument("--mode", default="recovery", choices=["recovery", "abstain"])
     ap.add_argument("--num-examples", type=int, default=200)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--output", type=Path,
@@ -270,22 +571,32 @@ def main() -> None:
                     help="Append instead of overwrite (default overwrites).")
     args = ap.parse_args()
 
-    if not FUNC_DOC.exists():
-        print(f"ERROR: BFCL func doc not found: {FUNC_DOC}", file=sys.stderr)
+    fd = FUNC_DOC_DIR / f"{args.backend}.json"
+    if not fd.exists():
+        print(f"ERROR: BFCL func doc not found: {fd}", file=sys.stderr)
+        sys.exit(1)
+
+    builders = (RECOVERY_BUILDERS if args.mode == "recovery" else ABSTAIN_BUILDERS).get(args.backend)
+    if not builders:
+        print(f"ERROR: no {args.mode} builders for backend '{args.backend}'.", file=sys.stderr)
         sys.exit(1)
 
     rng = random.Random(args.seed)
-    tools = _load_tools()
+    backend_cls = _load_backend_class(args.backend)
+    full_tools = _load_tools(args.backend)
 
     accepted, skipped = [], 0
-    # Round-robin the families for balanced coverage.
     attempts = 0
-    while len(accepted) < args.num_examples and attempts < args.num_examples * 20:
+    while len(accepted) < args.num_examples and attempts < args.num_examples * 30:
         attempts += 1
-        builder = SCENARIOS[len(accepted) % len(SCENARIOS)] if rng.random() < 0.5 \
-            else rng.choice(SCENARIOS)
-        scenario, user, steps = builder(rng)
-        ex = _build_example(scenario, user, steps, tools)
+        builder = builders[len(accepted) % len(builders)] if rng.random() < 0.5 \
+            else rng.choice(builders)
+        if args.mode == "recovery":
+            scenario, user, steps = builder(rng)
+            ex = _build_recovery_example(backend_cls, scenario, user, steps, full_tools)
+        else:
+            spec = builder(rng)
+            ex = _build_abstain_example(backend_cls, spec, full_tools)
         if ex is None:
             skipped += 1
             continue
@@ -297,7 +608,8 @@ def main() -> None:
         for ex in accepted:
             fh.write(json.dumps(ex, ensure_ascii=False) + "\n")
 
-    print(f"Done: {len(accepted)} written, {skipped} skipped (failed shape check).")
+    print(f"Done [{args.backend}/{args.mode}]: {len(accepted)} written, "
+          f"{skipped} skipped (failed shape check).")
     print(f"Output: {args.output} (mode={'append' if args.append else 'overwrite'})")
 
 

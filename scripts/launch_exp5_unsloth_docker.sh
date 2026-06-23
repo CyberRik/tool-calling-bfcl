@@ -39,7 +39,7 @@ docker image inspect "$IMAGE" >/dev/null 2>&1 || die "docker image not found: $I
 SANITIZED_ENV="$(mktemp /tmp/toolcall-docker-env.XXXXXX)"
 trap 'rm -f "$SANITIZED_ENV"' EXIT
 
-python3 - <<'PY' "$SANITIZED_ENV"
+"${HOST_PY:-python3}" - <<'PY' "$SANITIZED_ENV"
 import sys
 from pathlib import Path
 
@@ -62,5 +62,6 @@ docker run --rm --name "$CONTAINER_NAME" --gpus all --shm-size=64g \
   --env-file "$SANITIZED_ENV" \
   -e "HF_TOKEN=$(cat "$HF_TOKEN_FILE")" \
   -e PYTHONPATH=/workspace/src \
+  ${BASE_MODEL_OVERRIDE:+-e BASE_MODEL=$BASE_MODEL_OVERRIDE} \
   "$IMAGE" \
-  python scripts/train.py -c "$CONFIG" --resume none
+  python scripts/train.py -c "$CONFIG" --resume "${RESUME:-none}"

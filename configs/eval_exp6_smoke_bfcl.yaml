@@ -1,0 +1,51 @@
+# =============================================================================
+# eval_exp6_smoke_bfcl.yaml — BFCL eval of the EXP6 Stage-1 SMOKE checkpoint
+# =============================================================================
+# IMPORTANT — handler choice: the exp5_1 multi-turn BASELINE we gate against
+# (base 34.0 / miss_func 13.5 / miss_param 24.0 / long_ctx 20.0, overall 22.88%)
+# was produced by the **-FC handler** (outputs/bfcl_metrics_exp5_1_FC/
+# Qwen_Qwen3-8B-FC). The non-FC handler scores far lower (overall 15.88%) and is
+# NOT comparable. So this eval uses bfcl_model_name "Qwen/Qwen3-8B-FC" to stay
+# apples-to-apples. (The repo's older eval configs hardcode non-FC; that predates
+# the FC-fix finding — see memory train-eval-format-mismatch.)
+#
+# Greedy, no repetition_penalty — identical decoding to the baseline so the only
+# variable is the EXP6 recovery/abstain DATA. (The repetition_penalty idea is a
+# SEPARATE follow-up test, kept out of this A/B.)
+#
+# Prereq — merge the smoke adapter onto the warm-start base (CPU):
+#   CUDA_VISIBLE_DEVICES="" PYTHONPATH=src python scripts/merge_adapter.py \
+#     outputs/exp5_1_merged \
+#     outputs/checkpoints/exp6_smoke/final \
+#     outputs/merged_exp6_smoke
+# =============================================================================
+
+extends: eval_bfcl.yaml
+
+eval:
+  local_model_path: outputs/merged_exp6_smoke
+  adapter_path: null
+  bfcl_model_name: "Qwen/Qwen3-8B-FC"      # FC handler — matches the baseline
+
+  categories:
+    # multi-turn (the target)
+    - multi_turn_base
+    - multi_turn_miss_func
+    - multi_turn_miss_param
+    - multi_turn_long_context
+    # single-turn AST gate (must hold >=90%)
+    - simple_python
+    - multiple
+    - parallel
+
+  results_subdir: bfcl_results_exp6_smoke
+  metrics_subdir: bfcl_metrics_exp6_smoke
+  run_failure_analysis: true
+
+  temperature: 0
+  max_tokens: 512
+  gpu_memory_utilization: 0.80
+
+tracking:
+  project: toolcall_lm
+  tags: ["eval", "bfcl", "exp6", "smoke", "fc-handler", "qwen3-8b"]

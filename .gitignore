@@ -22,7 +22,7 @@ data/apigen_mt/
 *.zip
 tests/
 unsloth_compiled_cache/
-
+*.json
 # Generated model checkpoints and eval artifacts
 outputs/merged_*/
 outputs/taubench_smoke/

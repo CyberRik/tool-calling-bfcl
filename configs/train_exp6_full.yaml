@@ -1,0 +1,37 @@
+# =============================================================================
+# train_exp6_full.yaml — EXP6 Full Training Run
+# =============================================================================
+# Warm-starts from EXP5 step-800 (merged to full weights) and trains on the
+# fully enriched EXP6 dataset containing all 8 backend error recovery/abstain
+# paths. This is the main training artifact for EXP6.
+#
+# Launch (MUST run inside the toolcall-unsloth Docker image — the native venv's
+# PyTorch lacks sm_121/GB10 kernels, so `python scripts/train.py` fails with
+# "no kernel image is available for execution on the device"):
+#   HOST_PY=../.venv/bin/python \
+#   BASE_MODEL_OVERRIDE=/workspace/outputs/exp5_1_merged \
+#   CONFIG=configs/train_exp6_full.yaml CONTAINER_NAME=exp6_full \
+#     ./scripts/launch_exp5_unsloth_docker.sh 2>&1 | tee runtime/exp6_full_train.log
+# =============================================================================
+
+extends: train_exp6_recovery.yaml
+
+run_name: exp6_full_unsloth_nf4
+output_subdir: exp6_full
+
+data:
+  train_file: data/train/processed/exp6_full_8192safe.jsonl
+
+train:
+  # max_steps -1 => use num_train_epochs (=1, inherited from train_exp5_unsloth).
+  # MUST be -1, not null — the trainer does int(cfg.train.max_steps) and int(None)
+  # raises TypeError. Full epoch over 30,800 rows @ eff-batch 64 ≈ 481 steps.
+  max_steps: -1
+  # Save often: the run is only ~481 steps and the GB10 OOM-killed a prior run
+  # mid-way; frequent checkpoints cap the loss from a kill at ~150 steps.
+  save_steps: 150
+  eval_steps: 150
+  save_total_limit: 3
+
+tracking:
+  tags: ["exp6", "full", "contfrom800", "unsloth", "nf4-qlora", "qwen3-8b"]
