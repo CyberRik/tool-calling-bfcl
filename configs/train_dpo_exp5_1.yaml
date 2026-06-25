@@ -1,0 +1,63 @@
+# =============================================================================
+# train_dpo_exp5_1.yaml — Stage-2 DPO preference alignment on the exp5_1 model
+# =============================================================================
+# Same DPO recipe as train_dpo.yaml, but the policy init / frozen reference is
+# the merged exp5_1 SFT checkpoint instead of the old exp3 step-600 merge.
+#
+# scripts/train_dpo.py preserves model.name from THIS config (it ignores the
+# SFT-oriented BASE_MODEL env override), so the path below is authoritative.
+#
+# Run:
+#   python scripts/train_dpo.py --config configs/train_dpo_exp5_1.yaml
+# =============================================================================
+
+extends: train_common.yaml
+
+run_name: dpo_exp5_1
+output_subdir: dpo_exp5_1
+
+model:
+  # Full merged exp5_1 SFT checkpoint = policy init + frozen reference.
+  name: ./outputs/exp5_1_merged
+  attn_implementation: sdpa
+
+quantization:
+  mode: none
+
+data:
+  preference_file: ./data/train/preference/dpo_pairs.jsonl
+  preference_val_file: ./data/train/preference/dpo_pairs_val.jsonl
+
+train:
+  num_train_epochs: 1
+  learning_rate: 5.0e-5
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.1
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 4
+  gradient_accumulation_steps: 4  # effective batch = 16
+  bf16: true
+  fp16: false
+  torch_compile: false
+  gradient_checkpointing: true
+  optim: adamw_torch_fused
+
+  logging_steps: 5
+  eval_strategy: steps
+  eval_steps: 100
+  save_strategy: steps
+  save_steps: 200
+  save_total_limit: 3
+  report_to: ["wandb"]
+  load_best_model_at_end: false
+
+  # ---- DPO-specific (DPOConfig fields) ----
+  beta: 0.1               # KL strength; raise to 0.3 if single-turn AST regresses
+  loss_type: sigmoid
+  max_length: 4096
+  max_steps: 300
+
+tracking:
+  use_wandb: true
+  project: toolcall_lm
+  tags: ["dpo", "preference", "exp5_1", "qwen3-8b"]
