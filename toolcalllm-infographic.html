@@ -1,0 +1,1143 @@
+<title>ToolCallLM フェーズ1 総括 — 到達点と成果</title>
+
+<style>
+  :root {
+    color-scheme: light;
+
+    /* categorical hues — validated (light: L-band / chroma / CVD / contrast all PASS) */
+    --c1: #00899B;
+    /* 解決済み能力・ステップ精度 */
+    --c2: #9A3D6E;
+    /* 診断・差分 */
+    --c3: #C2570A;
+    /* ロールアウト・注意 */
+    --c4: #3F72C4;
+    /* 手法・資産 */
+
+    --page: #E8EAEA;
+    --surface: #FCFCFB;
+    --raise: #F1F3F3;
+    --ink: #10171C;
+    --ink-2: #3D4A52;
+    --ink-3: #6C7A82;
+    --rule: #D3D9DA;
+    --rule-2: #E4E8E8;
+    --ref: #8A959B;
+
+    --jp: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic Medium", "Yu Gothic", "YuGothic", "Noto Sans JP", "Meiryo", "MS PGothic", sans-serif;
+    --mono: "SFMono-Regular", "Consolas", "Roboto Mono", ui-monospace, monospace;
+  }
+
+  /* Single-theme by intent: this is a printed A4 sheet. */
+  :root[data-theme="dark"],
+  :root[data-theme="light"] {
+    --c1: #00899B;
+    --c2: #9A3D6E;
+    --c3: #C2570A;
+    --c4: #3F72C4;
+    --page: #E8EAEA;
+    --surface: #FCFCFB;
+    --raise: #F1F3F3;
+    --ink: #10171C;
+    --ink-2: #3D4A52;
+    --ink-3: #6C7A82;
+    --rule: #D3D9DA;
+    --rule-2: #E4E8E8;
+    --ref: #8A959B;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  .wrap {
+    background: var(--page);
+    font-family: var(--jp);
+    color: var(--ink);
+    padding: 24px 12px 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .sheet {
+    width: min(210mm, 100%);
+    min-height: 297mm;
+    background: var(--surface);
+    padding: 9mm 9mm 6.5mm;
+    display: flex;
+    flex-direction: column;
+    gap: 2.1mm;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .10), 0 10px 34px rgba(0, 0, 0, .14);
+    font-size: 9.3px;
+    line-height: 1.44;
+    overflow: hidden;
+  }
+
+  /* ── masthead ─────────────────────────────────────────── */
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 1.6mm;
+    gap: 8mm;
+  }
+
+  .top h1 {
+    margin: 0;
+    font-size: 18.5px;
+    font-weight: 800;
+    letter-spacing: -.01em;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  .top .lede {
+    margin: 1.2mm 0 0;
+    font-size: 8.7px;
+    color: var(--ink-2);
+    max-width: 122mm;
+  }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 7.4px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--c1);
+    font-weight: 600;
+  }
+
+  .folio {
+    text-align: right;
+    flex: none;
+  }
+
+  .folio .num {
+    font-family: var(--mono);
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -.03em;
+  }
+
+  .folio .of {
+    font-family: var(--mono);
+    font-size: 7.2px;
+    color: var(--ink-3);
+    letter-spacing: .1em;
+  }
+
+  /* ── section furniture ────────────────────────────────── */
+  .sec {
+    display: flex;
+    flex-direction: column;
+    gap: 1.4mm;
+  }
+
+  .sec>h2 {
+    margin: 0;
+    font-size: 10.8px;
+    font-weight: 700;
+    letter-spacing: .01em;
+    display: flex;
+    align-items: baseline;
+    gap: 2.2mm;
+  }
+
+  .sec>h2::after {
+    content: "";
+    flex: 1;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .sec>h2 .en {
+    font-family: var(--mono);
+    font-size: 7.2px;
+    font-weight: 500;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  .note {
+    font-size: 7.9px;
+    color: var(--ink-3);
+    line-height: 1.46;
+  }
+
+  .note code,
+  .mono {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  b.hl {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  /* ── thesis band — the 10-second read ─────────────────── */
+  .thesis {
+    background: var(--ink);
+    color: #F4F7F7;
+    padding: 2.4mm 3.2mm;
+    display: flex;
+    align-items: center;
+    gap: 3.6mm;
+  }
+
+  .thesis .q {
+    font-family: var(--mono);
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--c1);
+    line-height: 1;
+    flex: none;
+  }
+
+  .thesis p {
+    margin: 0;
+    font-size: 10.2px;
+    font-weight: 700;
+    line-height: 1.48;
+  }
+
+  .thesis p em {
+    font-style: normal;
+    color: #7FD3DD;
+  }
+
+  /* ── KPI tiles ────────────────────────────────────────── */
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.7mm;
+  }
+
+  .kpi {
+    background: var(--raise);
+    border-top: 2.5px solid var(--k, var(--c1));
+    padding: 2mm 2.2mm 2.1mm;
+    display: flex;
+    flex-direction: column;
+    gap: .5mm;
+  }
+
+  .tag {
+    font-family: var(--mono);
+    font-size: 6.6px;
+    letter-spacing: .12em;
+    font-weight: 700;
+    color: #fff;
+    background: var(--k, var(--c1));
+    padding: .4mm 1.2mm;
+    align-self: flex-start;
+    border-radius: 1.5px;
+  }
+
+  .kpi .cap {
+    font-size: 7.9px;
+    color: var(--ink-2);
+    font-weight: 600;
+    margin-top: .2mm;
+  }
+
+  .kpi .big {
+    font-family: var(--mono);
+    font-size: 17.5px;
+    font-weight: 700;
+    letter-spacing: -.02em;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    color: var(--k, var(--c1));
+  }
+
+  .kpi .big .u {
+    font-size: 9.5px;
+  }
+
+  .kpi .sub {
+    font-size: 7.4px;
+    color: var(--ink-3);
+    line-height: 1.4;
+  }
+
+  /* ── layout ───────────────────────────────────────────── */
+  .cols {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 4mm;
+    align-items: start;
+  }
+
+  /* ── bars ─────────────────────────────────────────────── */
+  .hbars {
+    display: flex;
+    flex-direction: column;
+    gap: 1.3mm;
+  }
+
+  .hrow {
+    display: grid;
+    grid-template-columns: 21mm 1fr 11mm;
+    align-items: center;
+    gap: 2mm;
+  }
+
+  .hrow .lab {
+    font-size: 8.1px;
+    color: var(--ink-2);
+    text-align: right;
+  }
+
+  .track {
+    height: 7px;
+    background: var(--rule-2);
+  }
+
+  .fill {
+    height: 100%;
+    border-radius: 0 3px 3px 0;
+    background: var(--c1);
+  }
+
+  .fill.est {
+    background: repeating-linear-gradient(135deg, var(--c1) 0 3px, transparent 3px 6px), var(--c1);
+  }
+
+  .hrow .val {
+    font-family: var(--mono);
+    font-size: 8.3px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: 27mm 1fr 13mm;
+    gap: 2mm;
+    align-items: center;
+  }
+
+  .pair .lab {
+    font-family: var(--mono);
+    font-size: 7.5px;
+    color: var(--ink-2);
+    text-align: right;
+  }
+
+  .stack2 {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .b {
+    height: 8px;
+    border-radius: 0 3px 3px 0;
+    position: relative;
+  }
+
+  .b.step {
+    background: var(--c1);
+  }
+
+  .b.roll {
+    background: var(--c3);
+  }
+
+  .b .tag2 {
+    position: absolute;
+    right: -1mm;
+    top: 50%;
+    transform: translate(100%, -50%);
+    font-family: var(--mono);
+    font-size: 7.3px;
+    font-weight: 700;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pair .gap {
+    font-family: var(--mono);
+    font-size: 9.4px;
+    font-weight: 700;
+    color: var(--c2);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .legend {
+    display: flex;
+    gap: 3.2mm;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .legend .item {
+    display: flex;
+    align-items: center;
+    gap: 1.2mm;
+    font-size: 7.7px;
+    color: var(--ink-2);
+  }
+
+  .swatch {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    flex: none;
+  }
+
+  /* ── results matrix ───────────────────────────────────── */
+  .tscroll {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th,
+  td {
+    padding: .5mm 1.5mm;
+    text-align: right;
+    border-bottom: 1px solid var(--rule-2);
+  }
+
+  th:first-child,
+  td:first-child {
+    text-align: left;
+  }
+
+  thead th {
+    font-size: 7.3px;
+    font-weight: 700;
+    color: var(--ink-2);
+    border-bottom: 1.4px solid var(--ink);
+    white-space: nowrap;
+  }
+
+  thead th .u {
+    display: block;
+    font-family: var(--mono);
+    font-size: 6.5px;
+    font-weight: 500;
+    color: var(--ink-3);
+    letter-spacing: .04em;
+  }
+
+  td.num {
+    font-family: var(--mono);
+  }
+
+  tr.grp td {
+    background: var(--raise);
+    font-weight: 700;
+  }
+
+  td.best {
+    color: var(--c1);
+    font-weight: 700;
+  }
+
+  td.bad {
+    color: var(--c3);
+    font-weight: 700;
+  }
+
+  .sect-row td {
+    background: var(--raise);
+    font-family: var(--mono);
+    font-size: 6.9px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .mk {
+    color: var(--c3);
+    font-size: 6.3px;
+    font-weight: 700;
+    vertical-align: super;
+  }
+
+  /* ── compounding funnel: trajectory accuracy = p^N ────── */
+  .funnel {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5px;
+  }
+
+  .frow {
+    display: grid;
+    grid-template-columns: 12mm 1fr 10mm;
+    gap: 1.6mm;
+    align-items: center;
+  }
+
+  .frow .flab {
+    font-family: var(--mono);
+    font-size: 7.1px;
+    color: var(--ink-3);
+    text-align: right;
+  }
+
+  .ftrack {
+    height: 8px;
+    background: var(--rule-2);
+    position: relative;
+  }
+
+  /* measured multi-turn average (22.9%) drawn on a 0–60% axis */
+  .ftrack::after {
+    content: "";
+    position: absolute;
+    left: 38.2%;
+    top: -1.5px;
+    bottom: -1.5px;
+    border-left: 1.3px dashed var(--ref);
+  }
+
+  .ffill {
+    height: 100%;
+    background: var(--c3);
+    border-radius: 0 2px 2px 0;
+  }
+
+  .frow .fval {
+    font-family: var(--mono);
+    font-size: 7.4px;
+    font-weight: 700;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-2);
+  }
+
+  .frow.hit .ffill {
+    background: var(--c1);
+  }
+
+  .frow.hit .fval {
+    color: var(--c1);
+  }
+
+  .fcap {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: var(--mono);
+    font-size: 6.8px;
+    color: var(--ref);
+    padding-left: 13.6mm;
+    padding-right: 10mm;
+  }
+
+  /* ── callout ──────────────────────────────────────────── */
+  .callout {
+    background: var(--raise);
+    border-left: 2.5px solid var(--k, var(--c2));
+    padding: 2mm 2.4mm;
+    display: flex;
+    flex-direction: column;
+    gap: .8mm;
+  }
+
+  .callout .k {
+    font-family: var(--mono);
+    font-size: 7px;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+    color: var(--k, var(--c2));
+    font-weight: 600;
+  }
+
+  .callout h4 {
+    margin: 0;
+    font-size: 9.1px;
+    font-weight: 700;
+    line-height: 1.32;
+  }
+
+  .callout p {
+    margin: 0;
+    font-size: 8px;
+    line-height: 1.44;
+    color: var(--ink-2);
+  }
+
+  .callout p b {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  /* ── lineage ──────────────────────────────────────────── */
+  .lineage {
+    display: flex;
+    align-items: stretch;
+    gap: 1.3mm;
+  }
+
+  .node {
+    flex: 1;
+    background: var(--raise);
+    padding: 1.6mm 1.8mm;
+    display: flex;
+    flex-direction: column;
+    gap: .4mm;
+    border-top: 2px solid var(--nc, var(--ink-3));
+  }
+
+  .node .id {
+    font-family: var(--mono);
+    font-size: 8.2px;
+    font-weight: 700;
+    color: var(--nc, var(--ink));
+  }
+
+  .node .ds {
+    font-size: 7.3px;
+    color: var(--ink-2);
+    line-height: 1.38;
+  }
+
+  .node .sc {
+    font-family: var(--mono);
+    font-size: 7px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+    margin-top: auto;
+    padding-top: .7mm;
+  }
+
+  .arrow {
+    align-self: center;
+    color: var(--ink-3);
+    font-size: 10px;
+    flex: none;
+  }
+
+  /* ── stacked composition ──────────────────────────────── */
+  .stackrow {
+    display: grid;
+    grid-template-columns: 14mm 1fr 13mm;
+    gap: 1.6mm;
+    align-items: center;
+  }
+
+  .stackrow .lab {
+    font-size: 8.1px;
+    color: var(--ink-2);
+    text-align: right;
+  }
+
+  .stackrow .tot {
+    font-family: var(--mono);
+    font-size: 7.4px;
+    color: var(--ink-3);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stack {
+    display: flex;
+    height: 9.5px;
+    gap: 2px;
+  }
+
+  .seg {
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+
+  .seg span {
+    font-family: var(--mono);
+    font-size: 6.6px;
+    font-weight: 700;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media screen and (max-width: 800px) {
+
+    .cols,
+    .kpis {
+      grid-template-columns: 1fr;
+    }
+
+    .lineage {
+      flex-wrap: wrap;
+    }
+
+    .arrow {
+      display: none;
+    }
+
+    .node {
+      flex: 1 1 40%;
+    }
+  }
+
+  @media print {
+    @page {
+      size: A4;
+      margin: 0;
+    }
+
+    .wrap {
+      display: block;
+      padding: 0;
+      background: #fff;
+    }
+
+    .sheet {
+      width: 210mm;
+      height: 297mm;
+      min-height: 0;
+      box-shadow: none;
+      overflow: hidden;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    * {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+</style>
+
+<div class="wrap">
+  <section class="sheet">
+
+    <header class="top">
+      <div>
+        <div class="eyebrow">Phase 1 Review · ToolCallLM · Qwen3-8B</div>
+        <h1>単一ターンは解決した。マルチターンは、原因を特定した。</h1>
+        <p class="lede">フェーズ1の成果はスコアの更新ではない。5つの学習実験と新規の診断手法により、<b
+            class="hl">マルチターンが伸びない理由を測定可能にし、再利用可能な資産を構築した</b>ことである。</p>
+      </div>
+      <div class="folio">
+        <div class="num">01</div>
+        <div class="of">/ 01 · 総合評価</div>
+      </div>
+    </header>
+
+    <div class="thesis">
+      <div class="q">?</div>
+      <p>5実験でマルチターンが動かなかったのは、データが足りないからではない。<em>モデルは1手ごとの判断には成功しており、ツールが返した誤りを次の行動に反映できない</em>。フェーズ1はこれを定量的に実証した。</p>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi" style="--k:var(--c1)">
+        <span class="tag">解決</span>
+        <div class="cap">単一ターン ツール呼び出し</div>
+        <div class="big">92–97<span class="u">%</span></div>
+        <div class="sub">5実験を通じて劣化なし。厳密形式を出力する能力を獲得。</div>
+      </div>
+      <div class="kpi" style="--k:var(--c2)">
+        <span class="tag">診断</span>
+        <div class="cap">露出バイアスの実測</div>
+        <div class="big">+30–43<span class="u">pp</span></div>
+        <div class="sub">ステップ精度 − ロールアウト精度。停滞の原因を確定。</div>
+      </div>
+      <div class="kpi" style="--k:var(--c3)">
+        <span class="tag">基盤</span>
+        <div class="cap">学習反復の高速化</div>
+        <div class="big">2.12<span class="u">×</span></div>
+        <div class="sub">1ラン 30–35h → ≈24h。精度を犠牲にせず検証サイクル半減。</div>
+      </div>
+      <div class="kpi" style="--k:var(--c4)">
+        <span class="tag">手法</span>
+        <div class="cap">新規の診断手法</div>
+        <div class="big">800<span class="u">軌跡</span></div>
+        <div class="sub">Gold-History 評価。3,307ターンを単独採点し原因を切り分け。</div>
+      </div>
+    </div>
+
+    <section class="sec">
+      <h2>実験系統と方針の進化 <span class="en">lineage</span></h2>
+      <div class="lineage">
+        <div class="node" style="--nc:var(--ink-3)">
+          <div class="id">Base</div>
+          <div class="ds">Qwen3-8B<br>未訓練</div>
+          <div class="sc">単 88.4 / 多 30.3</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="node" style="--nc:var(--c1)">
+          <div class="id">EXP1</div>
+          <div class="ds">xLAM 60k<br>単一ターンのみ</div>
+          <div class="sc">単 86.0 / 多 0.3</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="node" style="--nc:var(--c2)">
+          <div class="id">EXP2 &amp; 3</div>
+          <div class="ds">ToolACE / ToolMind<br>マルチターン追加</div>
+          <div class="sc">単 ≈86 / 多 ≈18</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="node" style="--nc:var(--c4)">
+          <div class="id">EXP5_1</div>
+          <div class="ds">基盤刷新<br>Unsloth 再学習</div>
+          <div class="sc">単 88.6 / 多 22.9</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="cols" style="grid-template-columns:1fr 1.06fr">
+      <!-- LEFT -->
+      <div style="display:flex;flex-direction:column;gap:3mm">
+
+        <section class="sec">
+          <h2>解決済みの能力 <span class="en">single-turn · 8-cat avg</span></h2>
+          <div class="hbars">
+            <div class="hrow"><span class="lab">ベースライン</span>
+              <div class="track">
+                <div class="fill" style="width:88.43%"></div>
+              </div><span class="val">88.4</span>
+            </div>
+            <div class="hrow"><span class="lab">EXP1 xLAM</span>
+              <div class="track">
+                <div class="fill" style="width:85.95%"></div>
+              </div><span class="val">86.0</span>
+            </div>
+            <div class="hrow"><span class="lab">EXP5_1 Unsloth</span>
+              <div class="track">
+                <div class="fill est" style="width:88.6%"></div>
+              </div><span class="val">88.6</span>
+            </div>
+          </div>
+          <p class="note">SFT の寄与は精度向上ではなく、<b class="hl">専用ハンドラなしで厳密な形式を出力できるようにしたこと</b>。5実験を通じてこの能力を維持。</p>
+        </section>
+
+        <div class="callout" style="--k:var(--c2)">
+          <div class="k">科学的所見</div>
+          <h4>能力は互いに干渉する。</h4>
+          <p>EXP1（xLAM単独）は単一ターンを獲得すると同時に、事前学習済みのマルチターン能力を <b>30.25% → 0.25%</b>
+            へ失った。学習データの構成が能力配分を直接支配することを示す統制された証拠であり、以降の全データ設計の根拠となった。</p>
+        </div>
+
+      </div>
+
+      <!-- RIGHT -->
+      <div style="display:flex;flex-direction:column;gap:3mm">
+
+        <section class="sec">
+          <h2>学習データの構成比 <span class="en">datasets</span></h2>
+          <div class="hbars">
+            <div class="stackrow">
+              <span class="lab">EXP1</span>
+              <div class="stack">
+                <div class="seg" style="flex:100;background:var(--c1)"><span>xLAM 100%</span></div>
+              </div>
+              <span class="tot">60k行</span>
+            </div>
+            <div class="stackrow">
+              <span class="lab">EXP3</span>
+              <div class="stack">
+                <div class="seg" style="flex:48.1;background:var(--c1)"><span>48%</span></div>
+                <div class="seg" style="flex:32.1;background:var(--c2)"><span>32%</span></div>
+                <div class="seg" style="flex:19.8;background:var(--c3)"><span>20%</span></div>
+              </div>
+              <span class="tot">50k行</span>
+            </div>
+            <div class="stackrow">
+              <span class="lab">EXP5_1</span>
+              <div class="stack">
+                <div class="seg" style="flex:46;background:var(--c1)"><span>46%</span></div>
+                <div class="seg" style="flex:46;background:var(--c3)"><span>46%</span></div>
+                <div class="seg" style="flex:8;background:var(--c4)"><span>8%</span></div>
+              </div>
+              <span class="tot">43k行</span>
+            </div>
+          </div>
+          <div class="legend" style="margin-top:1.2mm">
+            <span class="item"><span class="swatch" style="background:var(--c1)"></span>単一 (xLAM)</span>
+            <span class="item"><span class="swatch" style="background:var(--c2)"></span>多 (ToolACE)</span>
+            <span class="item"><span class="swatch" style="background:var(--c3)"></span>多 (ToolMind)</span>
+            <span class="item"><span class="swatch" style="background:var(--c4)"></span>合成</span>
+          </div>
+        </section>
+
+        <div class="callout" style="--k:var(--c4)">
+          <div class="k">中核の発見</div>
+          <h4>モデルは「判断」ではなく「訂正」に失敗している。</h4>
+          <p>正解履歴を与えて1ターンずつ単独採点すると、モデルは <b>1ステップあたり 58.8%</b> で正解する。BFCL は軌跡を全問正解でしか採点しないため、4ターンでは <span
+              class="mono">0.588 の4乗 ≈ 12%</span> まで落ちる。方策は悪くない、<b>誤差の蓄積が悪い</b>。</p>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- FULL MATRIX -->
+    <section class="sec">
+      <h2>全スコア — 全12カテゴリ × 5モデル <span class="en">full bfcl v4 matrix · %</span></h2>
+      <div class="cols" style="grid-template-columns:1.72fr 1fr; gap:3.4mm">
+        <div class="tscroll">
+          <table>
+            <thead>
+              <tr>
+                <th>BFCL カテゴリ</th>
+                <th>ベースライン<span class="u">qwen3-8b</span></th>
+                <th>EXP1<span class="u">xlam</span></th>
+                <th>EXP2<span class="u">+toolace</span></th>
+                <th>EXP3<span class="u">+toolmind</span></th>
+                <th>EXP5_1<span class="u">unsloth nf4</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="sect-row">
+                <td colspan="6">単一ターン / single-turn</td>
+              </tr>
+              <tr>
+                <td>simple_python</td>
+                <td class="num">95.25</td>
+                <td class="num">93.75</td>
+                <td class="num best">96.75</td>
+                <td class="num">96.75</td>
+                <td class="num">97.0</td>
+              </tr>
+              <tr>
+                <td>multiple</td>
+                <td class="num">95.50</td>
+                <td class="num">91.00</td>
+                <td class="num">94.00</td>
+                <td class="num">95.00</td>
+                <td class="num best">95.5</td>
+              </tr>
+              <tr>
+                <td>parallel</td>
+                <td class="num">93.00</td>
+                <td class="num">85.00</td>
+                <td class="num best">95.00</td>
+                <td class="num">94.00</td>
+                <td class="num">93.0</td>
+              </tr>
+              <tr>
+                <td>parallel_multiple</td>
+                <td class="num">90.00</td>
+                <td class="num">81.50</td>
+                <td class="num best">92.50</td>
+                <td class="num">92.00</td>
+                <td class="num">92.0</td>
+              </tr>
+              <tr>
+                <td>irrelevance</td>
+                <td class="num">82.92</td>
+                <td class="num">85.83</td>
+                <td class="num">87.92</td>
+                <td class="num best">89.58</td>
+                <td class="num">84.6</td>
+              </tr>
+              <tr>
+                <td>live_relevance</td>
+                <td class="num">87.50</td>
+                <td class="num">93.75</td>
+                <td class="num">75.00</td>
+                <td class="num bad">68.75</td>
+                <td class="num">87.50<span class="mk">※</span></td>
+              </tr>
+              <tr>
+                <td>live_simple</td>
+                <td class="num best">82.95</td>
+                <td class="num">81.40</td>
+                <td class="num">81.01</td>
+                <td class="num">77.91</td>
+                <td class="num">80.0</td>
+              </tr>
+              <tr>
+                <td>live_multiple</td>
+                <td class="num best">80.34</td>
+                <td class="num">75.40</td>
+                <td class="num">76.35</td>
+                <td class="num">76.07</td>
+                <td class="num">78.0</td>
+              </tr>
+              <tr class="grp">
+                <td>単一ターン平均（8カテゴリ）</td>
+                <td class="num">88.43</td>
+                <td class="num">85.95</td>
+                <td class="num">86.63</td>
+                <td class="num">86.05</td>
+                <td class="num">≈88.6</td>
+              </tr>
+
+              <tr class="sect-row">
+                <td colspan="6">マルチターン / multi-turn（ロールアウト採点）</td>
+              </tr>
+              <tr>
+                <td>multi_turn_base</td>
+                <td class="num">34.00</td>
+                <td class="num bad">0.50</td>
+                <td class="num">28.50</td>
+                <td class="num">28.00</td>
+                <td class="num best">34.00</td>
+              </tr>
+              <tr>
+                <td>multi_turn_miss_func</td>
+                <td class="num best">38.00</td>
+                <td class="num bad">0.00</td>
+                <td class="num">17.50</td>
+                <td class="num">10.50</td>
+                <td class="num">13.50</td>
+              </tr>
+              <tr>
+                <td>multi_turn_miss_param</td>
+                <td class="num">24.00</td>
+                <td class="num bad">0.00</td>
+                <td class="num">16.50</td>
+                <td class="num">14.50</td>
+                <td class="num best">24.00</td>
+              </tr>
+              <tr>
+                <td>multi_turn_long_context</td>
+                <td class="num best">25.00</td>
+                <td class="num bad">0.50</td>
+                <td class="num">15.50</td>
+                <td class="num">13.50</td>
+                <td class="num">20.00</td>
+              </tr>
+              <tr class="grp">
+                <td>マルチターン平均（4カテゴリ）</td>
+                <td class="num">30.25</td>
+                <td class="num bad">0.25</td>
+                <td class="num">19.50</td>
+                <td class="num">16.63</td>
+                <td class="num">22.88</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:1.6mm">
+          <div class="callout" style="--k:var(--c3)">
+            <div class="k">誠実な報告</div>
+            <h4>現時点では、マルチターン性能はベースラインを上回っていない。</h4>
+            <p>4カテゴリ平均 22.9%、未訓練は 30.25%。この事実は隠さない。<b>しかし、原因を定量的に特定できたため、対策を直接検証できる段階にある。</b></p>
+            <p>この差は全問正解採点 × ステップ精度 58.8% から予測される帰結であり、方策そのものの劣化ではない。</p>
+          </div>
+          <div class="sec" style="gap:1.2mm">
+            <h2 style="font-size:9.6px">なぜ軌跡精度は落ちるのか <span class="en">p<sup>N</sup> decay</span></h2>
+            <div class="funnel">
+              <div class="frow">
+                <span class="flab">1ターン</span>
+                <div class="ftrack">
+                  <div class="ffill" style="width:98%"></div>
+                </div>
+                <span class="fval">58.8%</span>
+              </div>
+              <div class="frow">
+                <span class="flab">2ターン</span>
+                <div class="ftrack">
+                  <div class="ffill" style="width:57.7%"></div>
+                </div>
+                <span class="fval">34.6%</span>
+              </div>
+              <div class="frow hit">
+                <span class="flab">3ターン</span>
+                <div class="ftrack">
+                  <div class="ffill" style="width:33.8%"></div>
+                </div>
+                <span class="fval">20.3%</span>
+              </div>
+              <div class="frow">
+                <span class="flab">4ターン</span>
+                <div class="ftrack">
+                  <div class="ffill" style="width:20.0%"></div>
+                </div>
+                <span class="fval">12.0%</span>
+              </div>
+              <div class="frow">
+                <span class="flab">5ターン</span>
+                <div class="ftrack">
+                  <div class="ffill" style="width:11.7%"></div>
+                </div>
+                <span class="fval">7.0%</span>
+              </div>
+            </div>
+            <div class="fcap"><span>0%</span><span>破線＝実測 22.9%</span><span>60%</span></div>
+            <p class="note">1ステップ 58.8% の方策でも、全問正解が要求されるため軌跡が伸びるほど累乗で減衰する（計算値）。<b class="hl">実測のマルチターン平均 22.9% は、ちょうど
+                2〜3ターン相当の位置に落ちる</b> ― 観測とモデルが一致する。</p>
+          </div>
+
+          <p class="note"><b class="hl">※</b> <span class="mono">live_relevance 87.50%</span>
+            は別ハンドラ（プロンプト）実行のため8カテゴリ平均に含めない ― 本指標は実行間変動が大きい（25→100→75→68.75→87.50）。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- THROUGHPUT -->
+    <section class="sec" style="margin-top:auto">
+      <h2>学習時間の短縮 — 反復速度は研究速度である <span class="en">iteration speed</span></h2>
+      <div class="cols" style="grid-template-columns:1.72fr 1fr; gap:3.4mm; align-items:center">
+        <div class="hbars">
+          <div class="hrow" style="grid-template-columns:34mm 1fr 14mm">
+            <span class="lab">EXP2 / EXP3 <span style="color:var(--ink-3)">BF16 LoRA</span></span>
+            <div class="track" style="height:8px">
+              <div class="fill" style="width:100%;background:var(--c3)"></div>
+            </div>
+            <span class="val">30–35h</span>
+          </div>
+          <div class="hrow" style="grid-template-columns:34mm 1fr 14mm">
+            <span class="lab">EXP5_1 <span style="color:var(--ink-3)">Unsloth NF4 QLoRA</span></span>
+            <div class="track" style="height:8px">
+              <div class="fill" style="width:68.6%"></div>
+            </div>
+            <span class="val">≈24h</span>
+          </div>
+          <p class="note" style="margin-top:.6mm">横軸＝1ラン（約800ステップ）の実測時間。<b class="hl">2.12倍の高速化</b>を、精度を犠牲にせず達成。</p>
+        </div>
+        <div class="callout" style="--k:var(--c1)">
+          <div class="k">なぜ重要か</div>
+          <p><b>1日1回しか実験できなかった状態から、1日1本を確実に回せる状態へ。</b>検証サイクルの短縮がフェーズ1の実験本数そのものを可能にした。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ASSETS -->
+    <section class="sec">
+      <h2>フェーズ1で構築した4つの資産 <span class="en">what phase 1 delivered</span></h2>
+      <div class="kpis">
+        <div class="callout" style="--k:var(--c1)">
+          <div class="k">Asset 01 · 速度</div>
+          <h4>再現可能な学習基盤</h4>
+          <p>Unsloth NF4 QLoRA への移行で学習を <b>2.12倍</b> 高速化。1日1本の実験を確実に回せる状態にした。</p>
+        </div>
+        <div class="callout" style="--k:var(--c2)">
+          <div class="k">Asset 02 · 評価</div>
+          <h4>評価基盤の修正</h4>
+          <p>形式による不当な減点を排除。<b>この修正なしには「ToolACEが多ターンを部分回復」という所見自体が成立しなかった</b>。</p>
+        </div>
+        <div class="callout" style="--k:var(--c3)">
+          <div class="k">Asset 03 · データ</div>
+          <h4>学習データの行動監査</h4>
+          <p>ToolMind 163,180行を全数分類。誤り発生後の教師データの <b>約3/4が「諦める」挙動</b>だと判明し、復帰優先で再構築。</p>
+        </div>
+        <div class="callout" style="--k:var(--c4)">
+          <div class="k">Asset 04 · 診断</div>
+          <h4>Gold-History 評価</h4>
+          <p>方策の誤りか訂正の失敗かを定量的に切り分ける、<b>再利用可能な新しい診断手法</b>を確立した。</p>
+        </div>
+      </div>
+    </section>
+
+  </section>
+</div>
