@@ -12,6 +12,37 @@ configs and small, readable Python modules.
 
 ---
 
+## Attribution
+
+This project was built by a two-person team during an internship at
+Otsuka Corporation (Tokyo), May–July 2026:
+
+- **[Abhay Chandra](https://github.com/abhaychandra123)** — ~87 commits
+- **[Ritankar Mondal](https://github.com/CyberRik)** — ~104 commits
+
+It was close to an even split, and most of the repository was touched by both
+of us. Where ownership was clearer:
+
+| Area | Primarily |
+|---|---|
+| `src/toolcall_lm/training/` — training loop, QLoRA/FP8 paths, throughput work | Ritankar |
+| `src/toolcall_lm/data/` — preprocessing, blending, loss masking, ToolACE splits | Ritankar |
+| `tests/` | Ritankar |
+| `src/toolcall_lm/api/`, `src/toolcall_lm/inference/` — serving and inference | Abhay |
+| `src/toolcall_lm/eval/` — BFCL runner and failure analysis | Shared; the vLLM-backed BFCL runner was written by Abhay |
+| `configs/`, `scripts/` | Shared, roughly evenly |
+
+`git log` and `git shortlog -sne` are the authoritative record — please use those
+rather than this table if you need precision. This mirror lives under
+[@CyberRik](https://github.com/CyberRik) so that Ritankar can point to his own
+work; the upstream team repository is
+[abhaychandra123/ToolCallLM](https://github.com/abhaychandra123/ToolCallLM).
+
+No Otsuka customer data, credentials, or production configuration is included in
+this repository — only code and the public datasets it consumes.
+
+---
+
 ## Table of contents
 
 1. [What you get](#what-you-get)
