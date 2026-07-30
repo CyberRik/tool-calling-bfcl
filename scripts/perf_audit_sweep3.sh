@@ -21,8 +21,8 @@ DRUN() {
 run() { # tag quant engine gc batch seq timed
   echo "===== CONFIG $1 ($(date +%T)) ====="
   DRUN --quant "$2" --engine "$3" --gc "$4" --batch "$5" --seq "$6" --warmup 2 --timed "$7" \
-       --out "$RES" --tag "$1" > "runtime/log_$1.txt" 2>&1
-  echo "exit=$? ; $(grep -E 'RESULT|MEMGUARD' runtime/log_$1.txt | tail -1)"
+       --out "$RES" --tag "$1" > "reports/logs/log_$1.txt" 2>&1
+  echo "exit=$? ; $(grep -E 'RESULT|MEMGUARD' reports/logs/log_$1.txt | tail -1)"
   echo "----- end $1 -----"
 }
 # --- safe @ 8192: BF16 + NF4 controls, GC ON only ---
