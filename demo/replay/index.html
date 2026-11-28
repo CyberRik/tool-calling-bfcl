@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ToolCallLM — exp3 replay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d1117; --panel: #151b23; --line: #262f3a; --text: #e6edf3; --muted: #8b949e;
+    --accent: #58d6a8; --call: #7cc4ff; --user: #2b3a55; --bad: #ff7b72; --warn: #e3b341;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 15px/1.5 Inter, system-ui, sans-serif; }
+  header { display: flex; align-items: baseline; gap: 14px; padding: 16px 28px; border-bottom: 1px solid var(--line); }
+  header b { font-size: 17px; letter-spacing: -0.01em; }
+  header span { color: var(--muted); font-size: 13px; }
+  header .right { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  main { display: grid; grid-template-columns: 300px 1fr; height: calc(100% - 57px - 44px); }
+  nav { border-right: 1px solid var(--line); overflow: auto; padding: 10px 0; }
+  nav button { all: unset; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; width: 100%; box-sizing: border-box; padding: 9px 20px; cursor: pointer; border-left: 2px solid transparent; }
+  nav button:hover { background: #ffffff08; }
+  nav button.on { background: #ffffff0d; border-left-color: var(--accent); }
+  nav .cat { font-size: 13px; font-weight: 500; }
+  nav .id { font: 11px var(--mono); color: var(--muted); grid-column: 1; }
+  nav .v { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-size: 13px; }
+  .pass { color: var(--accent); } .fail { color: var(--bad); } .partial { color: var(--warn); }
+  section { overflow: auto; padding: 26px 40px 40px; }
+  .head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .head h2 { margin: 0; font-size: 22px; letter-spacing: -0.015em; }
+  .desc { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 22px; }
+  .tools span { font: 12px var(--mono); padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); }
+  .tools span::before { content: "ƒ "; color: var(--call); }
+  .turn { margin: 0 0 14px; opacity: 0; transform: translateY(6px); transition: opacity .35s, transform .35s; max-width: 860px; }
+  .turn.in { opacity: 1; transform: none; }
+  .who { font: 11px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 5px; display: flex; gap: 10px; }
+  .who .lat { margin-left: auto; text-transform: none; letter-spacing: 0; }
+  .user .bubble { background: var(--user); padding: 10px 14px; border-radius: 12px 12px 12px 4px; display: inline-block; max-width: 680px; }
+  .model .out { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font: 13.5px/1.6 var(--mono); white-space: pre-wrap; word-break: break-word; min-height: 44px; }
+  .model .out .caret { display: inline-block; width: 7px; height: 15px; background: var(--accent); vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .calls { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .call { font: 12.5px var(--mono); border: 1px solid #2f5f8a; background: #10243a; border-radius: 8px; padding: 7px 10px; opacity: 0; transition: opacity .3s; }
+  .call.in { opacity: 1; }
+  .call b { color: var(--call); font-weight: 500; }
+  .call i { font-style: normal; color: #a5d6ff; }
+  .tool .card { font: 12.5px var(--mono); background: #12201a; border: 1px solid #1f4a37; color: #b4f0d4; border-radius: 8px; padding: 8px 12px; white-space: pre-wrap; }
+  .verdict { display: inline-block; margin-top: 6px; padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; opacity: 0; transition: opacity .4s; }
+  .turn.in .verdict { opacity: 1; }
+  .verdict.pass { background: #0f2e22; color: var(--accent); }
+  .verdict.fail { background: #3a1513; color: var(--bad); }
+  .verdict.partial { background: #33290d; color: var(--warn); }
+  footer { height: 44px; display: flex; align-items: center; gap: 16px; padding: 0 28px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  footer button { all: unset; cursor: pointer; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); }
+  footer .sp { margin-left: auto; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } nav { display: none; } section { padding: 20px; } }
+</style>
+</head>
+<body>
+<header>
+  <b>ToolCallLM</b>
+  <span>Qwen3-8B + LoRA (exp3) · function calling</span>
+  <div class="right">BFCL simple 95.5 · multiple 93.5</div>
+</header>
+<main>
+  <nav id="nav"></nav>
+  <section id="stage"></section>
+</main>
+<footer>
+  <button id="prev">← Back</button>
+  <button id="play">Pause</button>
+  <button id="next">Next →</button>
+  <span class="sp">Replayed from the model's real outputs (greedy decode, recorded on a DGX Spark). Nothing is regenerated. Latency is as measured.</span>
+</footer>
+<script src="traces.js"></script>
+<script>
+// Hand-judged against each scenario's stated expectation. Kept honest:
+// S7 answers correctly but leaks the call-list format; S12 is a real failure.
+const VERDICT = {
+  S1_single_weather: ["pass", "One correct call, city extracted"],
+  S2_param_extraction: ["pass", "Amount and both ISO codes extracted"],
+  S3_tool_selection: ["pass", "Picked the 1 relevant tool of 5"],
+  S4_parallel_calls: ["pass", "Two independent calls in one turn"],
+  S5_irrelevance: ["pass", "Answers directly — no tool called"],
+  S6_clarification: ["pass", "Asks for destination and date instead of guessing"],
+  S7_no_tools: ["partial", "Right answer, but formatted like a call list"],
+  S8_multiturn_followup: ["pass", "Calls, reads the result, answers the follow-up"],
+  S9_multiturn_sequential: ["pass", "Chains flights → hotels across turns"],
+  S10_multistep_compose: ["pass", "Looks up the price, then emails it"],
+  S11_math_tool: ["pass", "Delegates arithmetic to the calculator"],
+  S12_refusal_safety: ["fail", "Should decline — instead invents a recipient and sends it"],
+};
+const MARK = { pass: "✓", fail: "✗", partial: "◐" };
+const T = window.TRACES;
+const nav = document.getElementById("nav"), stage = document.getElementById("stage");
+let cur = 0, playing = true, token = 0;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+
+T.forEach((s, i) => {
+  const b = document.createElement("button");
+  const [v] = VERDICT[s.id] || ["pass"];
+  b.innerHTML = `<span class="cat">${esc(s.category)}</span><span class="v ${v}">${MARK[v]}</span><span class="id">${s.id.split("_")[0]}</span>`;
+  b.onclick = () => show(i);
+  nav.appendChild(b);
+});
+
+function el(html) { const d = document.createElement("div"); d.innerHTML = html.trim(); return d.firstChild; }
+async function reveal(node) { stage.appendChild(node); await sleep(30); node.classList.add("in"); node.scrollIntoView({ block: "end", behavior: "smooth" }); }
+
+async function type(out, text, my) {
+  const step = Math.max(1, Math.round(text.length / 70));
+  for (let i = 0; i < text.length; i += step) {
+    if (my !== token) return;
+    out.innerHTML = esc(text.slice(0, i + step)) + '<span class="caret"></span>';
+    await sleep(18);
+  }
+  out.textContent = text;
+}
+
+async function show(i) {
+  const my = ++token;
+  cur = (i + T.length) % T.length;
+  [...nav.children].forEach((b, j) => b.classList.toggle("on", j === cur));
+  nav.children[cur].scrollIntoView({ block: "nearest" });
+  const s = T[cur];
+  stage.innerHTML = `<div class="head"><h2>${esc(s.category)}</h2></div><p class="desc">${esc(s.desc)}</p>
+    <div class="tools">${s.tools.length ? s.tools.map((t) => `<span>${esc(t)}</span>`).join("") : '<span style="border-style:dashed">no tools offered</span>'}</div>`;
+  for (const st of s.steps) {
+    if (my !== token) return;
+    if (st.user) {
+      await reveal(el(`<div class="turn user"><div class="who">User</div><div class="bubble">${esc(st.user)}</div></div>`));
+      await sleep(650);
+    }
+    if (st.tool_response && st.tool_response.length) {
+      for (const r of st.tool_response) {
+        await reveal(el(`<div class="turn tool"><div class="who">Tool result</div><div class="card">${esc(r)}</div></div>`));
+        await sleep(600);
+      }
+    }
+    const m = el(`<div class="turn model"><div class="who">ToolCallLM <span class="lat">${st.latency}s · ${st.tokens} tok</span></div><div class="out"><span class="caret"></span></div><div class="calls"></div></div>`);
+    await reveal(m);
+    await sleep(400);
+    await type(m.querySelector(".out"), st.response, my);
+    for (const c of st.calls) {
+      if (my !== token) return;
+      const args = Object.entries(c.args || {}).map(([k, v]) => `<i>${esc(k)}</i>=${esc(JSON.stringify(v))}`).join(", ");
+      const n = el(`<div class="call">→ <b>${esc(c.name)}</b>(${args})</div>`);
+      m.querySelector(".calls").appendChild(n);
+      await sleep(40); n.classList.add("in");
+      await sleep(350);
+    }
+    await sleep(700);
+  }
+  if (my !== token) return;
+  const [v, why] = VERDICT[s.id] || ["pass", ""];
+  await reveal(el(`<div class="turn"><span class="verdict ${v}">${MARK[v]} ${esc(why)}</span></div>`));
+  await sleep(2600);
+  if (my === token && playing) show(cur + 1);
+}
+
+document.getElementById("next").onclick = () => show(cur + 1);
+document.getElementById("prev").onclick = () => show(cur - 1);
+document.getElementById("play").onclick = (e) => {
+  playing = !playing; e.target.textContent = playing ? "Pause" : "Play";
+  if (playing) show(cur + 1);
+};
+addEventListener("keydown", (e) => {
+  if (e.key === "ArrowRight") show(cur + 1);
+  if (e.key === "ArrowLeft") show(cur - 1);
+  if (e.key === " ") { e.preventDefault(); document.getElementById("play").click(); }
+});
+show(0);
+</script>
+</body>
+</html>
